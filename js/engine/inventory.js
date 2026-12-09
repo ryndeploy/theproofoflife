@@ -39,7 +39,7 @@
     n = n || 1;
     const got = I.add(id, n);
     if (got > 0 && !quiet) { P.toast('획득 · ' + it(id).name + (got > 1 ? ' ×' + got : '')); P.beep('item'); }
-    if (got < n) P.W.say('너무 무거워서 ' + it(id).name + '을(를) 더 들 수 없다. (' + I.weight().toFixed(1) + '/' + I.cap() + 'kg)');
+    if (got < n) P.W.say('너무 무거워서 ' + P.j(it(id).name, '을') + ' 더 들 수 없다. (' + I.weight().toFixed(1) + '/' + I.cap() + 'kg)');
     P.ui && P.ui.refresh();
     return got;
   };
@@ -73,7 +73,7 @@
       if (u.bleed === false) s.bleeding = false;
       if (u.infection) s.infection = P.clamp(s.infection + u.infection, 0, 100);
       if (u.abx) s.abxUntil = s.minutes + u.abx;
-      P.W.say(d.name + '을(를) 썼다. ' + d.desc);
+      P.W.say(P.j(d.name, '을') + ' 썼다. ' + d.desc);
     }
     I.remove(id, 1);
     P.toast(d.name + ' 사용');

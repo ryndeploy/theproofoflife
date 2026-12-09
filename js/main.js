@@ -135,7 +135,7 @@
     const go = () => { P.writeSave(st); P.fullscreen(true, true); boot(P.loadSave() || st, false); };
     if (!cur) { go(); return; }
     const c = P.saves.label(P.saves.meta(cur));
-    show(`<div class="dialog"><p style="font-size:15px;line-height:1.8">${esc(from)}의 기록 <b>${esc(m.title)} · ${esc(m.sub)}</b>을(를) 불러올까?<br>지금 이어하던 기록 <b>${esc(c.title)} · ${esc(c.sub)}</b>은(는) 이 기록으로 바뀌어.<br><span style="color:#8d9ba1">바뀌기 전 기록이 필요하면 먼저 내보내기를 해 두세요.</span></p>
+    show(`<div class="dialog"><p style="font-size:15px;line-height:1.8">${esc(from)}에서 읽은 기록으로 바꿀까?<br>불러올 기록: <b>${esc(m.title)} · ${esc(m.sub)}</b><br>지금 이어하던 기록: <b>${esc(c.title)} · ${esc(c.sub)}</b><br><span style="color:#8d9ba1">바뀌기 전 기록이 필요하면 먼저 내보내기를 해 두세요.</span></p>
       <div class="ovbtns"><button type="button" class="main" id="ovYes">불러오기</button><button type="button" id="ovExp">지금 기록 먼저 내보내기</button><button type="button" id="ovNo">돌아가기</button></div></div>`);
     $('ovYes').onclick = go;
     $('ovExp').onclick = () => exportScreen(cur, () => confirmLoad(st, from));

@@ -325,9 +325,9 @@
       return { ok: true };
     }
     // 교환
-    if (!P.inv.has(d.pay[0], d.pay[1])) { P.W.say('건넬 ' + nm(d.pay) + '이(가) 모자란다.'); return { short: true }; }
+    if (!P.inv.has(d.pay[0], d.pay[1])) { P.W.say('건넬 ' + P.j(nm(d.pay), '이') + ' 모자란다.'); return { short: true }; }
     P.inv.remove(d.pay[0], d.pay[1]);
-    if (d.outcome === 'flee') return leave('fled', '물건을 건네자마자 상대가 낚아채 달아났다! ' + nm(d.pay) + '을(를) 잃었다.', -40, 0);
+    if (d.outcome === 'flee') return leave('fled', '물건을 건네자마자 상대가 낚아채 달아났다! ' + P.j(nm(d.pay), '을') + ' 잃었다.', -40, 0);
     if (d.outcome === 'fake') {
       const junk = it(d.get[0]).cat === 'elec' ? 'junk_bank' : 'junk_can';
       P.inv.give(junk, d.get[1], true);
@@ -336,7 +336,7 @@
     P.inv.give(d.get[0], d.get[1]);
     P.setFlag('known_' + d.trader, true);
     P.story.schedule([{ type: 'msg', thread: d.trader, from: d.trader, text: pick(['거래 감사했어요. 또 연락드릴게요.', '깔끔하네요. 다음에도 부탁해요.', '조심히 가세요.']), wait: 4000 }], 0);
-    return leave('done', '서로 물건을 확인하고 바꿨다. ' + nm(d.get) + '을(를) 받았다.', 8, 2);
+    return leave('done', '서로 물건을 확인하고 바꿨다. ' + P.j(nm(d.get), '을') + ' 받았다.', 8, 2);
   };
   function fakeText(id) {
     const c = it(id).cat;

@@ -14,6 +14,16 @@ window.POL = window.POL || {};
   };
   const JOSA = { '아': ['아', '야'], '이': ['이', '가'], '은': ['은', '는'], '을': ['을', '를'], '과': ['과', '와'], '이랑': ['이랑', '랑'], '이야': ['이야', '야'], '이에요': ['이에요', '예요'], '으로': ['으로', '로'] };
 
+  // 단어 뒤에 알맞은 조사를 붙인다: P.j('항생제', '을') → '항생제를'. 숫자로 끝나도 읽는 소리로 판단한다
+  P.j = function (w, key) {
+    w = String(w); const p = JOSA[key]; if (!p) return w + key;
+    const last = w.replace(/\s+$/, '').slice(-1);
+    let bat;
+    if (/[0-9]/.test(last)) bat = '013678'.includes(last);
+    else bat = P.hasBatchim(last);
+    if (key === '으로' && bat) { const c = last.charCodeAt(0); if (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 === 8) bat = false; }
+    return w + (bat ? p[0] : p[1]);
+  };
   // {name}, {name:아}, {name:이} … 를 플레이어 이름과 알맞은 조사로 바꾼다.
   P.fmt = function (t) {
     const n = (P.state && P.state.name) || '';

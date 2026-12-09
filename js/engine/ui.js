@@ -40,7 +40,7 @@
     } else if (panel.type === 'base') {
       const b = s.bases[panel.id], isBase = s.base === panel.id;
       const store = panel.id === 'store' && s.flags.met_seoyun && s.alive.seoyun;
-      const raid = b.raided ? `<div class="pwarn">누군가 다녀갔다. ${esc(b.raided.map(P.trade.nm).join(', '))}이(가) 사라졌다.</div>` : '';
+      const raid = b.raided ? `<div class="pwarn">누군가 다녀갔다. ${esc(P.j(b.raided.map(P.trade.nm).join(', '), '이'))} 사라졌다.</div>` : '';
       if (b.raided) b.raided = null;
       const canBoost = P.inv.has('hammer') && s.minutes - s.baseBoostAt > 10;
       html = `<div class="phead"><b>${esc(b.name)} 보관함</b>${isBase ? '<span class="tag mint">내 거점</span>' : ''}<button type="button" data-ui="close" aria-label="닫기">✕</button></div>
@@ -103,7 +103,7 @@
       case 'share': {
         if (P.inv.remove(arg, 1)) {
           P.relation.change('seoyun', { trust: 3 });
-          P.W.say('서윤에게 ' + P.items[arg].name + '을(를) 건넸다. 서윤: "…고마워요. 이건 안 잊을게요."', true);
+          P.W.say('서윤에게 ' + P.j(P.items[arg].name, '을') + ' 건넸다. 서윤: "…고마워요. 이건 안 잊을게요."', true);
         }
         break;
       }

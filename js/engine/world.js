@@ -203,7 +203,7 @@
       if (!tool) { W.say(lock.text); return; }
       P.setFlag(P.doorFlag('Q', t.tx, t.ty), true); P.beep('item');
       if (tool === 'screwdriver') { P.Z.noise(s.px, s.py, 4); W.say(lock.name + ' 손잡이 나사를 드라이버로 풀었다. 문이 열린다.'); }
-      else W.say(P.items[tool].name + '(으)로 ' + lock.name + '을(를) 열었다.');
+      else W.say(P.j(P.items[tool].name, '으로') + ' ' + P.j(lock.name, '을') + ' 열었다.');
       P.save(); return;
     }
     if (c === 'P') {
@@ -238,7 +238,7 @@
     if (P.Z.chasing > 0) { W.say('쫓기는 중에는 뒤질 수 없다.'); return; }
     W.search = { cont, def: cont.def, t: 0, total: cont.def.time };
     P.Z.noise(s.px, s.py, cont.def.noise * 0.6);
-    W.say(cont.def.name + '을(를) 뒤지는 중…' + (cont.def.noise >= 6 ? ' 소리가 크게 난다.' : ''));
+    W.say(P.j(cont.def.name, '을') + ' 뒤지는 중…' + (cont.def.noise >= 6 ? ' 소리가 크게 난다.' : ''));
   }
   function finishSearch(sr) {
     const s = P.state, c = sr.cont;
@@ -246,7 +246,7 @@
     const got = P.inv.roll(c.table);
     s.containers[c.id] = got;
     if (!got.length) { W.say(pickLine(['샅샅이 뒤졌지만 쓸 만한 건 없었다. 누가 먼저 털어 간 것 같다.', '텅 비어 있다. 흩어진 포장지만 남았다.', '아무것도 없다.'])); P.save(); return; }
-    W.say(c.def.name + '에서 ' + got.map(e => P.items[e.id].name + (e.n > 1 ? ' ×' + e.n : '')).join(', ') + '을(를) 찾았다.');
+    W.say(c.def.name + '에서 ' + P.j(got.map(e => P.items[e.id].name + (e.n > 1 ? ' ×' + e.n : '')).join(', '), '을') + ' 찾았다.');
     P.ui.openLoot(c.id, c.def.name);
     P.save();
   }
