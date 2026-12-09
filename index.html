@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1018">
+<title>THE PROOF OF LIFE</title>
+<meta name="claude:search" content="A top-down pixel-art zombie apocalypse survival adventure set on one night in a Seoul suburb. The player walks a dark city on the left and uses a working smartphone on the right: messages, calls, contacts, gallery, camera, map, memos, clock and settings. Choices in chats change trust and affection with an old friend and other survivors. Interactive story game, BL romance, visual-novel style messenger game.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout" id="layout">
+<section class="field">
+ <div class="topline"><div class="brand">THE PROOF OF LIFE / 생존 신고</div><span id="chapterLabel">CHAPTER 01 · 끊긴 신호</span></div>
+ <div class="world" id="world">
+  <canvas id="game" width="352" height="260"></canvas>
+  <div class="hud">
+   <div class="hudbox">
+    <div class="bar"><span>HP</span><i><b id="hpBar"></b></i><em id="hp">80</em></div>
+    <div class="bar"><span>숨</span><i><b id="stBar" class="st"></b></i><em id="st">100</em></div>
+    <div class="threat" id="threat">위험 · 낮음</div>
+   </div>
+   <div class="hudbox right"><span id="hudTime">22:38</span> · <span id="zone">골목</span><br>신호 <span class="weak" id="signal">불안정</span> · 배터리 <span id="hudBat">55</span>%</div>
+  </div>
+  <div class="worldfoot">
+   <div class="footleft">
+    <div class="prompt" id="prompt">퇴근길 골목. 휴대폰이 요란하게 울린다.</div>
+    <div class="actionrow">
+     <button type="button" id="btnInteract">조사 / E</button>
+     <button type="button" id="btnPhone">메시지 확인</button>
+     <button type="button" id="btnLight">손전등 / F</button>
+    </div>
+    <div class="inv" id="inv"></div>
+   </div>
+   <div class="controls" id="dpad">
+    <button type="button" class="up" data-dir="up" aria-label="위로">▲</button>
+    <button type="button" class="left" data-dir="left" aria-label="왼쪽">◀</button>
+    <button type="button" class="down" data-dir="down" aria-label="아래로">▼</button>
+    <button type="button" class="right" data-dir="right" aria-label="오른쪽">▶</button>
+   </div>
+  </div>
+ </div>
+ <div class="caption"><span>이동 WASD·방향키 · 달리기 Shift · 조사 E · 손전등 F · 아이템 1~5</span><span id="pos">구역 · 골목</span></div>
+</section>
+<aside class="side">
+ <div class="phone" id="phone">
+  <div class="statusbar"><span id="sbTime">22:38</span><span id="sbIcons">▂▄▆ LTE · <b id="sbBat">55</b>%</span></div>
+  <div class="banner" id="banner"></div>
+  <div class="launcher" id="launcher">
+   <div class="clockwidget"><b id="lwTime">22:38</b><span id="lwDate">12월 9일 수요일 · 서울 외곽</span></div>
+   <div class="search">검색</div>
+   <div class="grid" id="appgrid"></div>
+   <div class="dots">●　○　○</div>
+   <div class="dock" id="dock"></div>
+  </div>
+  <div class="appview" id="appview">
+   <div class="apphead"><button type="button" id="appBack" aria-label="뒤로">‹</button><strong id="appTitle">메시지</strong><span id="appSub"></span></div>
+   <div class="appcontent" id="appContent"></div>
+   <div class="appextra" id="appExtra"></div>
+  </div>
+  <div class="callscreen" id="callscreen"></div>
+  <div class="phonedim" id="phonedim"></div>
+  <div class="toast" id="toast"></div>
+  <div class="homebar"></div>
+ </div>
+</aside>
+</div>
+
+<div class="overlay" id="overlay"></div>
+
+<script src="js/engine/util.js"></script>
+<script src="js/data/characters.js"></script>
+<script src="js/data/items.js"></script>
+<script src="js/data/map.js"></script>
+<script src="js/data/chapter01.js"></script>
+<script src="js/data/endings.js"></script>
+<script src="js/engine/state.js"></script>
+<script src="js/engine/relation.js"></script>
+<script src="js/engine/sprites.js"></script>
+<script src="js/engine/zombies.js"></script>
+<script src="js/engine/world.js"></script>
+<script src="js/engine/story.js"></script>
+<script src="js/engine/phone.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
