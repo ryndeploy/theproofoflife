@@ -111,7 +111,7 @@
 
   const photoCache = {};
   const photoSrc = id => photoCache[id] || (photoCache[id] = P.drawPhoto(id));
-  let camCv = null, dialed = '', confirmClear = false, callTab = 'recent', comTab = 'board', openNews = -1, sheetOpen = null, qOpen = false;
+  let camCv = null, dialed = '', confirmClear = false, confirmSlot = 0, callTab = 'recent', comTab = 'board', openNews = -1, sheetOpen = null, qOpen = false;
   let postForm = { give: '', gn: 1, want: 'water', wn: 1, place: 'plaza' };
   let lastTouch = performance.now();
   const notes = []; // 알림 기록 (빠른 설정 패널 아래에 표시)
@@ -139,7 +139,7 @@
     else PH.cur = { app, arg };
     if (app === 'thread') { s.unread[arg] = 0; s.readT[arg] = s.elapsed; clearNote('m:' + arg); }
     if (app === 'calls' || app === 'news') clearNote(app === 'calls' ? 'c:' : 'news');
-    sheetOpen = null; confirmClear = false; PH.closePanel();
+    sheetOpen = null; confirmClear = false; confirmSlot = 0; PH.closePanel();
     P.$('launcher').classList.add('hide');
     P.$('appview').classList.add('active');
     PH.render(true);
@@ -419,6 +419,16 @@
   const searchBtn = `<button type="button" class="hbtn" data-act="noop" aria-label="검색">${I.search}</button>`;
   const moreBtn = `<button type="button" class="hbtn" data-act="noop" aria-label="더 보기">${I.more}</button>`;
   const offlineCard = () => `<div class="ocard warnc">${I.warn}<div><b>네트워크에 연결되어 있지 않습니다</b><span>${S().phone.airplane ? '비행기 탑재 모드가 켜져 있습니다.' : '모바일 데이터 또는 Wi-Fi를 켜 주세요.'}</span></div></div>`;
+  // 설정 › 저장 칸: 칸마다 기록 요약과 저장 버튼. 이미 기록이 있으면 한 번 더 눌러 덮어쓴다
+  function slotRows() {
+    let h = '';
+    for (let n = 1; n <= P.saves.COUNT; n++) {
+      const m = P.saves.label(P.saves.meta(P.saves.readSlot(n)));
+      const ask = confirmSlot === n;
+      h += `<div class="lrow slotrow"><span class="lmain"><b>칸 ${n}${m ? ' · ' + esc(m.title) : ''}</b><small>${ask ? '이 칸의 기록을 지금 기록으로 덮어쓸까요?' : m ? esc(m.sub) + (m.when ? ' · ' + m.when : '') : '비어 있음'}</small></span>${ask ? `<button type="button" class="btn sm" data-act="slotno">취소</button><button type="button" class="btn sm danger" data-act="slotsave" data-arg="${n}">덮어쓰기</button>` : `<button type="button" class="btn sm" data-act="slotsave" data-arg="${n}">저장</button>`}</div>`;
+    }
+    return h;
+  }
   const toggle = (on, act, arg, label, sub) => `<button type="button" class="tgl ${on ? 'on' : ''}" data-act="${act}" data-arg="${arg}"><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span><i></i></button>`;
   const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
   const initial = n => { const c = n.charCodeAt(0); if (c >= 0xac00 && c <= 0xd7a3) { const ch = CHO[Math.floor((c - 0xac00) / 588)]; return { 'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ' }[ch] || ch; } return '#'; };
@@ -557,12 +567,14 @@
       return {
         title: '설정', big: '설정', actions: searchBtn,
         html: `<div class="lcard"><button type="button" class="lrow big" data-act="noop">${avatar('me', 'lg')}<span class="lmain"><b>${esc(s.name)}</b><small>Samsung 계정 · 26세 회사원</small></span></button></div>
-        <h4 class="ghead">연결</h4><div class="lcard">${toggle(ph.wifi, 'ptoggle', 'wifi', 'Wi-Fi', wifiTxt)}${toggle(ph.data, 'ptoggle', 'data', '모바일 데이터', ph.data ? '긴급 통신망 (불안정)' : '꺼짐 · 메시지를 받을 수 없습니다')}${toggle(ph.airplane, 'ptoggle', 'airplane', '비행기 탑재 모드', '통화와 메시지 수신이 멈춥니다')}</div>
+        <h4 class="ghead">연결</h4><div class="lcard">${toggle(ph.wifi, 'ptoggle', 'wifi', 'Wi-Fi', wifiTxt)}${toggle(ph.data, 'ptoggle', 'data', '모바일 데이터', ph.data ? '긴급 통신망 (불안정)' : '꺼짐 · 메시지를 받을 수 없습니다')}${toggle(ph.airplane, 'ptoggle', 'airplane', '비행기 탑승 모드', '통화와 메시지 수신이 멈춥니다')}</div>
         <h4 class="ghead">디스플레이</h4><div class="lcard pad"><div class="row"><span>밝기</span><b>${Math.round(ph.bright * 100)}%</b></div><input type="range" class="slider" min="10" max="100" value="${Math.round(ph.bright * 100)}" data-input="bright" aria-label="밝기"></div><div class="lcard">${toggle(ph.autoOff, 'ptoggle', 'autoOff', '화면 자동 꺼짐', '2분 동안 사용하지 않으면 화면을 끕니다')}</div>
         <h4 class="ghead">배터리</h4><div class="lcard"><button type="button" class="lrow" data-act="open" data-arg="care"><span class="ricon">${I.care}</span><span class="lmain"><b>배터리 ${Math.round(s.battery)}%</b><small>${ph.charging > 0 || ph.outlet ? '충전 중' : '앱별 사용량 보기'}</small></span></button>${toggle(st.saver, 'toggle', 'saver', '절전 모드', '배터리 소모를 줄이고 화면을 어둡게 합니다')}</div>
         <h4 class="ghead">소리 및 게임</h4><div class="lcard">${toggle(st.sound, 'toggle', 'sound', '알림 소리', '메시지와 전화 소리')}${toggle(st.fast, 'toggle', 'fast', '빠른 대화', '상대가 답장하는 시간을 줄입니다')}</div>
         <h4 class="ghead">저장</h4><div class="lcard pad"><div class="row"><span>마지막 저장</span><b>${s.savedAt ? new Date(s.savedAt).toLocaleTimeString('ko-KR') : '없음'}</b></div>
-        ${confirmClear ? `<p class="hint">저장 데이터를 지우고 처음부터 시작할까요? 되돌릴 수 없습니다.</p><div class="btnrow"><button type="button" class="btn" data-act="clearno">취소</button><button type="button" class="btn danger" data-act="clearyes">지우고 처음부터</button></div>` : `<div class="btnrow"><button type="button" class="btn" data-act="savenow">지금 저장</button><button type="button" class="btn danger" data-act="clearask">저장 데이터 삭제</button></div>`}</div>`
+        ${confirmClear ? `<p class="hint">저장 데이터를 지우고 처음부터 시작할까요? 되돌릴 수 없습니다.</p><div class="btnrow"><button type="button" class="btn" data-act="clearno">취소</button><button type="button" class="btn danger" data-act="clearyes">지우고 처음부터</button></div>` : `<div class="btnrow"><button type="button" class="btn" data-act="savenow">지금 저장</button><button type="button" class="btn danger" data-act="clearask">저장 데이터 삭제</button></div>`}</div>
+        <h4 class="ghead">저장 칸</h4><div class="lcard">${slotRows()}</div>
+        <div class="lcard"><button type="button" class="lrow" data-act="exportsave"><span class="lmain"><b>내보내기</b><small>파일이나 저장 코드로 기록을 옮겨 둡니다</small></span></button></div>`
       };
     },
     care() {
@@ -643,7 +655,7 @@
     const wifiSub = ph.wifi ? (P.surv.wifiOk() ? '연결됨' : '네트워크 없음') : '꺼짐';
     const b = Math.round(s.battery);
     el.innerHTML = `<div class="qtop"><b>${P.clock(s.minutes)}</b><span>12월 9일 (수)</span><span class="hsp"></span><button type="button" class="hbtn" data-act="power" aria-label="화면 끄기">${I.power}</button><button type="button" class="hbtn" data-act="qsettings" aria-label="설정">${I.gear}</button></div>
-      <div class="qgrid">${tile(ph.wifi, 'wifi', I.wifi, 'Wi-Fi', wifiSub)}${tile(ph.data, 'data', I.data, '모바일 데이터', ph.data ? 'LTE' : '꺼짐')}${tile(s.light, 'light', I.flash, '손전등', s.light ? '켜짐' : '꺼짐')}${tile(s.settings.sound, 'sound', I.bell, '소리', s.settings.sound ? '소리' : '무음')}${tile(s.settings.saver, 'saver', I.leaf, '절전 모드', s.settings.saver ? '켜짐' : '꺼짐')}${tile(ph.airplane, 'airplane', I.plane, '비행기 탑재 모드', ph.airplane ? '켜짐' : '꺼짐')}</div>
+      <div class="qgrid">${tile(ph.wifi, 'wifi', I.wifi, 'Wi-Fi', wifiSub)}${tile(ph.data, 'data', I.data, '모바일 데이터', ph.data ? 'LTE' : '꺼짐')}${tile(s.light, 'light', I.flash, '손전등', s.light ? '켜짐' : '꺼짐')}${tile(s.settings.sound, 'sound', I.bell, '소리', s.settings.sound ? '소리' : '무음')}${tile(s.settings.saver, 'saver', I.leaf, '절전 모드', s.settings.saver ? '켜짐' : '꺼짐')}${tile(ph.airplane, 'airplane', I.plane, '비행기 탑승 모드', ph.airplane ? '켜짐' : '꺼짐')}</div>
       <div class="qbright">${I.sun}<input type="range" class="slider" min="10" max="100" value="${Math.round(ph.bright * 100)}" data-input="bright" aria-label="밝기"></div>
       <div class="qbat"><span class="bat ${b <= 15 ? 'low' : ''}"><i style="width:${b}%"></i></span>배터리 ${b}%${ph.charging > 0 ? ' · 보조배터리 충전 중' : ph.outlet ? ' · 콘센트 충전 중' : ''}</div>
       <div class="qnotes">${notes.length ? notes.map((n, i) => `<button type="button" class="qn" data-act="qnote" data-arg="${i}"><span class="bico" style="background:${(APPS[n.app === 'thread' ? 'messages' : n.app] || APPS.messages).bg}">${I[n.app === 'thread' ? 'messages' : (n.icon || n.app)] || I.messages}</span><span class="lmain"><b>${esc(n.title)}${n.count > 1 ? ` <small>${n.count}</small>` : ''}</b><span>${esc(P.fmt(n.text))}</span></span><small>${esc(PH.ampm(n.time))}</small></button>`).join('') + '<button type="button" class="qclear" data-act="qclear">모두 지우기</button>' : '<p class="qempty">알림 없음</p>'}</div>
@@ -743,6 +755,15 @@
       case 'power': PH.closePanel(); PH.power(); break;
       case 'savenow': P.toast(P.save() ? '저장했습니다' : '저장할 수 없는 환경입니다'); PH.render(false); break;
       case 'clearask': confirmClear = true; PH.render(false); break;
+      case 'slotsave': {
+        const n = +arg;
+        if (P.saves.readSlot(n) && confirmSlot !== n) { confirmSlot = n; PH.render(false); break; }
+        confirmSlot = 0;
+        P.toast(P.saves.toSlot(n) ? `칸 ${n}에 저장했습니다` : '저장할 수 없는 환경입니다');
+        PH.render(false); break;
+      }
+      case 'slotno': confirmSlot = 0; PH.render(false); break;
+      case 'exportsave': P.exportFromGame(); break;
       case 'clearno': confirmClear = false; PH.render(false); break;
       case 'clearyes': P.clearSave(); location.reload(); break;
       case 'nofile': P.toast('파일을 열 수 있는 앱이 응답하지 않습니다'); break;

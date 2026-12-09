@@ -81,6 +81,24 @@
     } catch (e) { /* 저장 데이터가 없거나 손상됨 */ }
     return null;
   };
+  // 파일·코드·저장 칸에서 읽은 데이터를 검사하고 지금 형식으로 맞춘다. 맞지 않으면 null.
+  P.normalizeSave = function (o) {
+    try {
+      if (!o || typeof o !== 'object' || typeof o.name !== 'string') return null;
+      const name = o.name.trim();
+      if (!name || name.length > 12 || /[<>{}\\]/.test(name)) return null;
+      if (o.v === 2) {
+        if (!o.phone || typeof o.phone !== 'object' || !Array.isArray(o.inv) || typeof o.flags !== 'object') return null;
+        return fill(o);
+      }
+      if (o.v === 1) return migrate(o);
+    } catch (e) { /* 형식이 다름 */ }
+    return null;
+  };
+  // 불러온 기록을 자동 저장 자리에 그대로 쓴다
+  P.writeSave = function (s) {
+    try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
+  };
   P.clearSave = function () { try { localStorage.removeItem(KEY); localStorage.removeItem(OLD); } catch (e) { } };
 
   P.setFlag = function (k, v) {
