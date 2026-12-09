@@ -3,86 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1018">
+<meta name="theme-color" content="#05080d">
 <title>THE PROOF OF LIFE</title>
-<meta name="claude:search" content="A top-down pixel-art zombie apocalypse survival adventure set on one night in a Seoul suburb. The player walks a dark city on the left and uses a working smartphone on the right: messages, calls, contacts, gallery, camera, map, memos, clock and settings. Choices in chats change trust and affection with an old friend and other survivors. Interactive story game, BL romance, visual-novel style messenger game.">
+<meta name="claude:search" content="A top-down pixel-art zombie apocalypse survival adventure for PC, fixed 16:9. One night in a Seoul suburb: hunger, thirst, bleeding and infection, weight-limited inventory, scavenging twelve kinds of places, bartering on a neighbourhood survival board where traders may lie, bases with raids, and a working dark-mode smartphone with messages, calls, quick settings, battery drain and charging. Choices in chats change trust and affection with an old friend and other survivors. BL romance, messenger story game.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="layout" id="layout">
-<section class="field">
- <div class="topline"><div class="brand">THE PROOF OF LIFE / 생존 신고</div><span id="chapterLabel">CHAPTER 01 · 끊긴 신호</span></div>
- <div class="world" id="world">
-  <canvas id="game" width="352" height="260"></canvas>
-  <div class="hud">
-   <div class="hudbox">
-    <div class="bar"><span>HP</span><i><b id="hpBar"></b></i><em id="hp">80</em></div>
-    <div class="bar"><span>숨</span><i><b id="stBar" class="st"></b></i><em id="st">100</em></div>
-    <div class="threat" id="threat">위험 · 낮음</div>
-   </div>
-   <div class="hudbox right"><span id="hudTime">22:38</span> · <span id="zone">골목</span><br>신호 <span class="weak" id="signal">불안정</span> · 배터리 <span id="hudBat">55</span>%</div>
-  </div>
-  <div class="worldfoot">
-   <div class="footleft">
-    <div class="prompt" id="prompt">퇴근길 골목. 휴대폰이 요란하게 울린다.</div>
-    <div class="actionrow">
-     <button type="button" id="btnInteract">조사 / E</button>
-     <button type="button" id="btnPhone">메시지 확인</button>
-     <button type="button" id="btnLight">손전등 / F</button>
+<div class="stage" id="stage">
+ <section class="field">
+  <div class="world" id="world">
+   <canvas id="game"></canvas>
+   <div class="hud">
+    <div class="hudbox">
+     <div class="bar"><span>체력</span><i><b id="hpBar"></b></i><em id="hp">80</em></div>
+     <div class="bar"><span>숨</span><i><b id="stBar" class="st"></b></i><em id="st">100</em></div>
+     <div class="bar"><span>허기</span><i><b id="huBar" class="hu"></b></i><em id="hu">0</em></div>
+     <div class="bar"><span>갈증</span><i><b id="thBar" class="th"></b></i><em id="th">0</em></div>
+     <div class="threat" id="threat">위험 · 낮음</div>
+     <div class="chips" id="chips"></div>
     </div>
-    <div class="inv" id="inv"></div>
+    <div class="hudbox right">
+     <div class="brand">THE PROOF OF LIFE <span>생존 신고</span></div>
+     <div class="chap" id="chapterLabel">CHAPTER 01 · 끊긴 신호</div>
+     <div class="hudline"><b id="hudTime">22:38</b> · <span id="zone">골목</span></div>
+     <div class="hudline">신호 <span class="weak" id="signal">긴급망</span> · 휴대폰 <span id="hudBat">100%</span></div>
+    </div>
    </div>
-   <div class="controls" id="dpad">
-    <button type="button" class="up" data-dir="up" aria-label="위로">▲</button>
-    <button type="button" class="left" data-dir="left" aria-label="왼쪽">◀</button>
-    <button type="button" class="down" data-dir="down" aria-label="아래로">▼</button>
-    <button type="button" class="right" data-dir="right" aria-label="오른쪽">▶</button>
+   <div class="panel" id="panel"></div>
+   <div class="worldfoot">
+    <div class="footleft">
+     <div class="prompt" id="prompt">퇴근길 골목. 휴대폰이 요란하게 울린다.</div>
+     <div class="actionrow">
+      <button type="button" id="btnInteract"><kbd>E</kbd>조사</button>
+      <button type="button" id="btnInv"><kbd>I</kbd>소지품</button>
+      <button type="button" id="btnMap"><kbd>M</kbd>종이 지도</button>
+      <button type="button" id="btnLight"><kbd>F</kbd>손전등</button>
+     </div>
+     <div class="inv" id="inv"></div>
+    </div>
+    <div class="controls" id="dpad" aria-label="이동 버튼">
+     <button type="button" class="up" data-dir="up" aria-label="위로">▲</button>
+     <button type="button" class="left" data-dir="left" aria-label="왼쪽으로">◀</button>
+     <button type="button" class="down" data-dir="down" aria-label="아래로">▼</button>
+     <button type="button" class="right" data-dir="right" aria-label="오른쪽으로">▶</button>
+    </div>
    </div>
   </div>
- </div>
- <div class="caption"><span>이동 WASD·방향키 · 달리기 Shift · 조사 E · 손전등 F · 아이템 1~5</span><span id="pos">구역 · 골목</span></div>
-</section>
-<aside class="side">
- <div class="phone" id="phone">
-  <div class="statusbar"><span id="sbTime">22:38</span><span id="sbIcons">▂▄▆ LTE · <b id="sbBat">55</b>%</span></div>
-  <div class="banner" id="banner"></div>
-  <div class="launcher" id="launcher">
-   <div class="clockwidget"><b id="lwTime">22:38</b><span id="lwDate">12월 9일 수요일 · 서울 외곽</span></div>
-   <div class="search">검색</div>
-   <div class="grid" id="appgrid"></div>
-   <div class="dots">●　○　○</div>
-   <div class="dock" id="dock"></div>
-  </div>
-  <div class="appview" id="appview">
-   <div class="apphead"><button type="button" id="appBack" aria-label="뒤로">‹</button><strong id="appTitle">메시지</strong><span id="appSub"></span></div>
-   <div class="appcontent" id="appContent"></div>
-   <div class="appextra" id="appExtra"></div>
-  </div>
-  <div class="callscreen" id="callscreen"></div>
-  <div class="phonedim" id="phonedim"></div>
-  <div class="toast" id="toast"></div>
-  <div class="homebar"></div>
- </div>
-</aside>
-</div>
+ </section>
 
-<div class="overlay" id="overlay"></div>
+ <aside class="side">
+  <div class="phone" id="phone">
+   <div class="screen">
+    <div class="statusbar" id="statusbar" title="아래로 끌어서 빠른 설정 열기"><span id="sbTime">22:38</span><span class="sbicons" id="sbIcons"></span></div>
+    <div class="banners" id="banners"></div>
+    <div class="launcher" id="launcher">
+     <div class="clockwidget"><b id="lwTime">22:38</b><span id="lwDate">12월 9일 수요일 · 서울</span></div>
+     <div class="grid" id="appgrid"></div>
+     <div class="dots"><i class="on"></i><i></i><i></i></div>
+     <div class="dock" id="dock"></div>
+    </div>
+    <div class="appview" id="appview">
+     <div class="apphead" id="apphead"></div>
+     <div class="appcontent" id="appContent"></div>
+     <div class="appfoot" id="appFoot"></div>
+    </div>
+    <div class="sheet" id="sheet"></div>
+    <div class="callscreen" id="callscreen"></div>
+    <div class="qpanel" id="qpanel"></div>
+    <div class="navbar"><button type="button" data-act="navrecent" aria-label="최근 앱"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 6v12M12 6v12M17 6v12"/></svg></button><button type="button" data-act="navhome" aria-label="홈"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="4"/></svg></button><button type="button" data-act="back" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+    <div class="aod" id="aod"><b id="aodTime">22:38</b><span>12월 9일 수요일</span><div class="aodnotes" id="aodNotes"></div><small id="aodBat">100%</small><div class="aodempty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/><path d="M6 10l3 4" stroke="#ff5a4e"/></svg><small>배터리를 충전하세요</small></div></div>
+    <div class="phonedim" id="phonedim"></div>
+    <div class="toast" id="toast"></div>
+   </div>
+   <button type="button" class="pwr" id="pwrBtn" aria-label="전원 버튼: 화면 켜기·끄기 (P)"></button>
+   <span class="vol" aria-hidden="true"></span>
+  </div>
+  <div class="sidefoot">상태 표시줄을 아래로 끌면 빠른 설정 · 오른쪽 옆면 버튼(P)으로 화면 끄기</div>
+ </aside>
+
+ <div class="overlay" id="overlay"></div>
+</div>
 
 <script src="js/engine/util.js"></script>
 <script src="js/data/characters.js"></script>
 <script src="js/data/items.js"></script>
+<script src="js/data/loot.js"></script>
 <script src="js/data/map.js"></script>
+<script src="js/data/community.js"></script>
 <script src="js/data/chapter01.js"></script>
 <script src="js/data/endings.js"></script>
 <script src="js/engine/state.js"></script>
 <script src="js/engine/relation.js"></script>
 <script src="js/engine/sprites.js"></script>
+<script src="js/engine/inventory.js"></script>
+<script src="js/engine/survival.js"></script>
+<script src="js/engine/trade.js"></script>
 <script src="js/engine/zombies.js"></script>
 <script src="js/engine/world.js"></script>
 <script src="js/engine/story.js"></script>
 <script src="js/engine/phone.js"></script>
+<script src="js/engine/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

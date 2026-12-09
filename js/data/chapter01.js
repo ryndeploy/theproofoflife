@@ -7,6 +7,7 @@
    - events: when(s)이 참이 되면 actions를 한 번 실행한다.
    텍스트 안의 {name}, {name:아}, {name:이} 등은 플레이어 이름과 조사로 바뀐다. */
 POL.chapters = POL.chapters || {};
+const P_has = (s, id) => s.inv.some(e => e.id === id);
 POL.chapters[1] = {
   id: 1,
   title: '끊긴 신호',
@@ -160,6 +161,23 @@ POL.chapters[1] = {
       ]
     },
 
+    /* ───── 서윤: 물물교환 부탁 ───── */
+    seoyun_req: {
+      thread: 'seoyun',
+      lines: [
+        { from: 'seoyun', text: '{name} 씨, 혹시 붕대 있어요?' },
+        { from: 'seoyun', text: '박스 뜯다가 손을 좀 베였어요. 피가 잘 안 멈춰요.' },
+        { from: 'seoyun', text: '대신 창고에 컵라면 있어요. 들르면 바꿔요.' }
+      ],
+      choices: [
+        { text: '있어요. 금방 들를게요.', rel: { seoyun: { trust: 3 } }, flags: { seoyun_req: 'yes' },
+          then: [{ type: 'msg', thread: 'seoyun', from: 'seoyun', text: '고마워요. 문은 노크 세 번이요.' }, { type: 'note', text: '서윤: 붕대 1개가 필요하다. 창고에서 컵라면 2개와 바꾸기로 했다.' }] },
+        { text: '지금은 없어요. 찾으면 가져갈게요.', rel: { seoyun: { trust: 1 } }, flags: { seoyun_req: 'later' },
+          then: [{ type: 'msg', thread: 'seoyun', from: 'seoyun', text: '네… 약국 쪽에 있을지도 몰라요.' }, { type: 'note', text: '서윤: 붕대가 필요하다. 약국이나 공원 벤치를 찾아볼 것.' }] },
+        { text: '(읽고 답하지 않는다)', silent: true, rel: { seoyun: { trust: -4 } }, flags: { seoyun_req: 'ignored' } }
+      ]
+    },
+
     /* ───── 셔터를 열었을 때 ───── */
     ara_shutter: {
       thread: 'group',
@@ -214,7 +232,7 @@ POL.chapters[1] = {
       ],
       choices: [
         { text: '다들 회사 옥상으로 와. 같이 버티자.', rel: { seoyun: { trust: 5 }, ara: { trust: 5 }, sion: { trust: 2 } }, flags: { ch1_route: 'together' }, then: [{ type: 'chapterEnd', wait: 2500 }] },
-        { text: '(시온에게만 따로) 먼저 올라가 있을게. 꼭 와.', send: '', rel: { sion: { affection: 5, trust: 2 } }, flags: { ch1_route: 'sion' },
+        { text: '시온에게만 따로: 먼저 올라가 있을게. 꼭 와.', send: '', rel: { sion: { affection: 5, trust: 2 } }, flags: { ch1_route: 'sion' },
           then: [{ type: 'msg', thread: 'sion', from: 'me', text: '먼저 올라가 있을게. 꼭 와.' }, { type: 'msg', thread: 'sion', from: 'sion', text: '응. 이번엔 내가 안 늦어.', wait: 2200 }, { type: 'chapterEnd', wait: 2800 }] },
         { text: '아라부터 데리러 가자. 셔터는 내가 열 수 있어.', rel: { ara: { trust: 8 }, sion: { trust: 3, affection: -1 } }, flags: { ch1_route: 'ara' }, then: [{ type: 'chapterEnd', wait: 2500 }] }
       ]
@@ -229,7 +247,7 @@ POL.chapters[1] = {
     { id: 'e_photo_hint', when: s => s.elapsed > 40000, actions: [
       { type: 'say', text: '지갑 속 폴라로이드가 만져진다. 갤러리에도 그때 사진이 남아 있을 것이다.' }
     ] },
-    { id: 'e_card', when: s => s.inv.includes('card'), actions: [
+    { id: 'e_card', when: s => P_has(s, 'card'), actions: [
       { type: 'note', text: '사원증 확보. 회사 출입문을 열 수 있다.' }
     ] },
     { id: 'e_seoyun', when: s => s.flags.goal_store || s.zone === '편의점 거리' || s.elapsed > 150000, actions: [
@@ -238,8 +256,11 @@ POL.chapters[1] = {
     { id: 'e_group', when: s => s.flags.met_seoyun, actions: [
       { type: 'node', id: 'group_1', wait: 4000 }
     ] },
-    { id: 'e_call2', when: s => s.flags.met_seoyun && s.firedEvents.e_group && s.flagT.met_seoyun && s.elapsed - s.flagT.met_seoyun > 20000 && ['교차로', '큰길', '회사 앞 광장', '회사 로비', '지하철역 광장', '주차장'].includes(s.zone), actions: [
+    { id: 'e_call2', when: s => s.flags.met_seoyun && s.firedEvents.e_group && s.flagT.met_seoyun && s.elapsed - s.flagT.met_seoyun > 20000 && !['골목', '주택', '편의점 거리', '편의점 안'].includes(s.zone), actions: [
       { type: 'call', id: 'call_sion_2', wait: 800 }
+    ] },
+    { id: 'e_seoyun_req', when: s => s.flags.met_seoyun && s.flagT.met_seoyun && s.elapsed - s.flagT.met_seoyun > 70000, actions: [
+      { type: 'node', id: 'seoyun_req' }
     ] },
     { id: 'e_shutter', when: s => s.flags.shutter_open && s.flags.ara_known, actions: [
       { type: 'node', id: 'ara_shutter', wait: 1500 }

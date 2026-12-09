@@ -2,6 +2,9 @@
    (1차 묶음에서는 판정 구조만 연결되어 있고, 마지막 챕터는 3차 묶음에서 연결된다.)
    r = 관계 요약 { sion:{trust,affection,status}, seoyun:{...}, ara:{...} }, s = 게임 상태 */
 POL.endings = [
+  { id: 'infected', who: null, title: '마지막 체온',
+    when: (r, s) => s.infection >= 100 || s.flags.ending_infected,
+    desc: '열이 끝없이 올랐다. 보내지 못한 메시지가 입력창에 남았다.' },
   { id: 'unreached', who: 'sion', title: '닿지 않은 손',
     when: (r, s) => !s.alive.sion || s.hp <= 0,
     desc: '조금만 더 빨랐더라면. 휴대폰 화면에는 보내지 못한 메시지가 남아 있다.' },

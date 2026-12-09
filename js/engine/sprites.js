@@ -59,8 +59,10 @@
   };
 
   /* ───────── 타일 ───────── */
-  const BUILD = 'HBSCM';
-  const WALK_BASE = { '.': 1, ':': 1, ';': 1, '+': 1, ',': 1, '"': 1, 'f': 1, 'o': 1, 'k': 1 };
+  const BUILD = 'HBSCMAGYNJIWV';
+  const DOORS = 'RDZQPK';
+  const WALK_BASE = { '.': 1, ':': 1, ';': 1, '+': 1, ',': 1, '"': 1, 'f': 1, 'o': 1, 'k': 1, 'j': 1, 'z': 1 };
+  const INTERIOR = 'fokj';
   const roofH = ['#5b3131', '#3d4754', '#523d2f', '#3e4b3b', '#4a3b4d'];
   const carCol = ['#7a2b2b', '#2b4a7a', '#bfc1bc', '#2d2f33', '#5a6b3a', '#8a6a2a'];
 
@@ -96,6 +98,12 @@
       p(0, 0, T, T, '#6a6157'); p(0, 5, T, 1, '#5a5249'); p(0, 11, T, 1, '#5a5249'); p(Math.floor(r(1) * 14), 0, 1, 5, '#5a5249');
     } else if (c === 'k') {
       p(0, 0, T, T, '#7c828b'); p(0, 0, T, 1, '#6e747c'); p(0, 0, 1, T, '#6e747c'); if (r(2) < 0.2) p(3, 3, 5, 1, '#8f959e');
+    } else if (c === 'j') {
+      p(0, 0, T, T, '#7a5a3e'); for (let i = 0; i < 16; i += 4) p(0, i, T, 1, '#664a32'); p(((gy * 5) % 12) + 2, 0, 1, T, '#6e5038'); if (r(6) < 0.15) p(Math.floor(r(7) * 12), Math.floor(r(8) * 12), 3, 1, '#8a6a4c');
+    } else if (c === 'z') {
+      p(0, 0, T, T, '#4a4d50'); p(0, 15, T, 1, '#3e4144'); p(15, 0, 1, T, '#3e4144');
+      for (let i = 0; i < 3; i++) p(Math.floor(r(i) * 15), Math.floor(r(i + 4) * 15), 1, 1, '#55595c');
+      if (r(9) < 0.08) { p(4, 6, 7, 4, '#2c2a26'); p(6, 9, 3, 2, '#2c2a26'); }
     }
   }
 
@@ -111,22 +119,33 @@
   function building(x, g, c, gx, gy) {
     const p = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
     const below = at(g, gx, gy + 1), above = at(g, gx, gy - 1);
-    const facade = !BUILD.includes(below) && below !== 'w' && !'RDZ'.includes(below) && !(c === 'S' && 'fo'.includes(below)) && !(c === 'C' && below === 'k');
+    const facade = !BUILD.includes(below) && below !== 'w' && !DOORS.includes(below) && !INTERIOR.includes(below) && !'mlyFhr'.includes(below);
     let roof = '#353a42', edge = '#454b54';
     if (c === 'H') { roof = roofH[Math.floor(P.hash(Math.floor(gx / 3), Math.floor(gy / 3), 5) * roofH.length)]; edge = '#00000033'; }
     if (c === 'S') { roof = '#2d4a52'; edge = '#3a5e68'; }
     if (c === 'C') { roof = '#1c2536'; edge = '#2b3a52'; }
     if (c === 'M') { roof = '#3d424a'; edge = '#50565f'; }
+    const R2 = { A: ['#2f5a5e', '#3d7277'], G: ['#232c44', '#34405e'], Y: ['#c9ccd0', '#e2e4e6'], N: ['#6b4b3a', '#7f5c48'], J: ['#3e4a3a', '#53624d'], I: ['#5a5f6b', '#6d7380'], W: ['#5b5045', '#6e6255'], V: ['#7a3a2a', '#954a36'] }[c];
+    if (R2) { roof = R2[0]; edge = R2[1]; }
     p(0, 0, T, T, roof);
     if (c === 'H') { for (let i = 3; i < 16; i += 4) p(0, i, T, 1, '#00000026'); }
     if (c === 'B' && P.hash(gx, gy, 9) > 0.86) { p(4, 4, 7, 5, '#5b6169'); p(5, 5, 5, 1, '#3f444b'); p(5, 7, 5, 1, '#3f444b'); }
     if (c === 'C') { p(0, 7, T, 1, '#26324a'); p(7, 0, 1, T, '#26324a'); }
+    if (c === 'Y' && (gx + gy) % 9 === 0) { p(6, 3, 4, 10, '#d9473b'); p(3, 6, 10, 4, '#d9473b'); }
+    if (c === 'W') { for (let i = 1; i < 16; i += 3) p(i, 0, 1, T, '#00000022'); }
+    if ((c === 'I' || c === 'N') && P.hash(gx, gy, 14) > 0.8) { p(3, 3, 10, 9, '#00000026'); }
     if (!BUILD.includes(above) || above !== c) p(0, 0, T, 1, edge);
     if (facade) {
-      const wall = { H: '#8a7f72', B: '#646a72', S: '#e6ebe6', C: '#2a3850', M: '#565c66' }[c];
+      const wall = { H: '#8a7f72', B: '#646a72', S: '#e6ebe6', C: '#2a3850', M: '#565c66', A: '#dfe7e3', G: '#3a4660', Y: '#e9ecee', N: '#b39a7a', J: '#d8d5c9', I: '#9aa0aa', W: '#7d7364', V: '#d9d2c4' }[c];
       p(0, 9, T, 7, wall); p(0, 9, T, 1, '#00000040');
       if (c === 'S') { p(0, 10, T, 2, '#1fa37a'); p(0, 12, T, 1, '#2b6fd0'); p(2, 13, 12, 3, '#9fc7d8'); }
       else if (c === 'M') { p(0, 10, T, 2, '#d9822b'); p(3, 12, 10, 3, '#2a2e35'); }
+      else if (c === 'A') { p(0, 10, T, 2, '#2fa36b'); if (gx % 3 === 0) { p(6, 12, 4, 1, '#2fa36b'); p(7, 11, 2, 3, '#2fa36b'); } else p(2, 12, 12, 3, '#9fc7d8'); }
+      else if (c === 'G') { p(0, 10, T, 2, '#2b5bd0'); p(0, 12, T, 1, '#e24a3b'); p(3, 13, 4, 2, '#1a2230'); p(9, 13, 4, 2, '#1a2230'); }
+      else if (c === 'Y') { p(0, 10, T, 1, '#d9473b'); p(3, 12, 4, 3, '#9fc7d8'); p(9, 12, 4, 3, '#9fc7d8'); }
+      else if (c === 'J') { p(0, 10, T, 2, '#e8a23a'); p(2, 12, 12, 3, '#9fc7d8'); }
+      else if (c === 'V') { p(0, 10, T, 2, '#e24a3b'); p(2, 12, 12, 3, '#3a3f46'); }
+      else if (c === 'W') { p(1, 11, 14, 5, '#5b5248'); for (let i = 12; i < 16; i += 2) p(1, i, 14, 1, '#4b443b'); }
       else {
         const lit = P.hash(gx, gy, 11) < (c === 'C' ? 0.3 : 0.22);
         p(3, 11, 4, 3, lit ? '#e7c96a' : '#1a2230'); p(9, 11, 4, 3, P.hash(gx, gy, 12) < 0.15 ? '#e7c96a' : '#1a2230');
@@ -153,6 +172,14 @@
     if (c === 'X') { p(1, 2, 7, 6, '#7a5b3a'); p(8, 6, 7, 8, '#6b4e31'); p(2, 9, 6, 5, '#80613f'); p(1, 4, 7, 1, '#5b4229'); p(8, 9, 7, 1, '#5b4229'); p(0, 1, 16, 2, '#8a8f94'); return; }
     if (c === 'E') { p(0, 0, T, T, '#0e0f12'); for (let i = 0; i < 5; i++) p(0, i * 3, T, 2, ['#4a4e55', '#3c4047', '#2f3238', '#23262b', '#181a1e'][i]); return; }
     if (c === 'U') { for (let i = 0; i < 5; i++) p(1, 3 + i * 2.5, 14, 2, ['#c9ced4', '#b4b9bf', '#9ea3a9', '#898e94', '#747980'][i]); p(4, 0, 8, 3, '#2bb673'); p(5, 1, 6, 1, '#d6ffe9'); return; }
+    if (c === 'F') { p(2, 1, 12, 14, '#d9dde0'); p(2, 1, 12, 1, '#f2f4f5'); p(3, 7, 10, 1, '#9aa1a8'); p(11, 3, 1, 3, '#7f868d'); p(11, 9, 1, 3, '#7f868d'); p(2, 14, 12, 1, '#6b7177'); return; }
+    if (c === 'm') { p(1, 2, 14, 13, '#6b5440'); p(1, 2, 14, 1, '#8a6c52'); p(8, 3, 1, 11, '#4b3a2c'); p(2, 8, 13, 1, '#4b3a2c'); p(6, 5, 1, 2, '#c9b28a'); p(10, 5, 1, 2, '#c9b28a'); p(6, 10, 1, 2, '#c9b28a'); p(10, 10, 1, 2, '#c9b28a'); return; }
+    if (c === 'l') { p(1, 1, 14, 14, '#5d6f80'); p(1, 1, 14, 1, '#7a8c9c'); p(5, 1, 1, 14, '#475766'); p(10, 1, 1, 14, '#475766'); for (const a of [2, 7, 12]) { p(a, 3, 2, 1, '#2d3742'); p(a, 5, 2, 1, '#2d3742'); p(a + 1, 8, 1, 2, '#c9ced4'); } return; }
+    if (c === 'x') { p(1, 3, 14, 12, '#8a6a42'); p(1, 3, 14, 2, '#a5825a'); p(1, 8, 14, 1, '#6b5132'); p(7, 3, 2, 12, '#c9b07a'); p(1, 14, 14, 1, '#5b4428'); return; }
+    if (c === 'y') { p(1, 2, 14, 13, '#c9ced4'); p(2, 3, 12, 4, '#f1f3f4'); p(1, 7, 14, 8, '#6d8fb2'); p(1, 7, 14, 1, '#86a6c6'); p(1, 14, 14, 1, '#4b5a6b'); return; }
+    if (c === 'g') { p(4, 2, 8, 13, '#d9473b'); p(5, 3, 6, 4, '#1a1c20'); p(6, 4, 4, 1, '#6bd18a'); p(12, 5, 2, 7, '#2a2e35'); p(4, 14, 8, 1, '#7a2a24'); return; }
+    if (c === 'O') { p(3, 4, 10, 10, '#3b4148'); p(3, 4, 10, 1, '#565e67'); p(5, 6, 6, 5, '#d9d9cf'); p(6, 8, 1, 2, '#2a2e35'); p(9, 8, 1, 2, '#2a2e35'); p(11, 5, 1, 1, '#ffcf4a'); return; }
+    if (c === 'u') { p(1, 5, 14, 10, '#3f5d4e'); p(1, 5, 14, 2, '#5b8270'); p(1, 9, 14, 1, '#2c4337'); p(7, 7, 2, 3, '#d9c27a'); p(1, 14, 14, 1, '#22342b'); return; }
     if (c === 'c') {
       const col = carCol[Math.floor(P.hash(gx, gy, 3) * carCol.length)];
       p(1, 2, 30, 12, col); p(1, 2, 30, 1, '#ffffff22'); p(9, 3, 5, 10, '#1b2634'); p(14, 4, 8, 8, col); p(22, 4, 4, 8, '#1b2634');
@@ -179,7 +206,7 @@
     // 오브젝트는 바닥 위에 (자동차는 2칸이라 나중에)
     for (let gy = 0; gy < H; gy++) for (let gx = 0; gx < W; gx++) {
       const ch = g[gy][gx];
-      if (!BUILD.includes(ch) && !WALK_BASE[ch] && !'RDZ'.includes(ch)) { x.save(); x.translate(gx * T, gy * T); object(x, g, ch, gx, gy); x.restore(); }
+      if (!BUILD.includes(ch) && !WALK_BASE[ch] && !DOORS.includes(ch)) { x.save(); x.translate(gx * T, gy * T); object(x, g, ch, gx, gy); x.restore(); }
     }
     return c;
   };
@@ -189,6 +216,9 @@
     const p = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(sx + a, sy + b, w, h); };
     if (ch === 'R') { if (open) { p(0, 0, T, T, '#4a433c'); p(0, 0, 2, T, '#6b737a'); } else { p(0, 0, T, T, '#6b737a'); p(1, 1, 14, 14, '#7c858c'); p(11, 7, 2, 2, '#d8d2b0'); p(0, 15, T, 1, '#3a3f44'); } }
     if (ch === 'D') { if (open) { p(0, 0, T, T, '#7c828b'); p(0, 0, 2, T, '#9ab3c2'); } else { p(0, 0, T, T, '#3e5566'); p(2, 1, 12, 14, '#7fa6b8'); p(4, 3, 2, 8, '#c9e2ec'); p(12, 7, 1, 3, '#d9d9d9'); } }
+    if (ch === 'Q') { if (open) { p(0, 0, T, T, '#3a2f26'); p(0, 0, 3, T, '#7a5a3c'); } else { p(0, 0, T, T, '#6b4a30'); p(1, 1, 14, 14, '#7a5a3c'); p(3, 3, 10, 4, '#6b4a30'); p(3, 9, 10, 4, '#6b4a30'); p(12, 7, 2, 2, '#d8c27a'); } }
+    if (ch === 'P') { if (open) { p(0, 0, T, T, '#2a2420'); p(1, 12, 6, 2, '#7a5b3a'); p(9, 2, 5, 2, '#7a5b3a'); } else { p(0, 0, T, T, '#2a2420'); p(0, 2, T, 3, '#8a6a42'); p(0, 7, T, 3, '#7a5b3a'); p(0, 12, T, 3, '#8a6a42'); p(3, 3, 1, 1, '#c9ced4'); p(12, 8, 1, 1, '#c9ced4'); p(5, 13, 1, 1, '#c9ced4'); } }
+    if (ch === 'K') { if (!open) { p(1, 4, 14, 9, '#e8e2d0'); for (let i = 1; i < 15; i += 4) p(i, 4, 2, 9, '#d9473b'); p(1, 13, 2, 3, '#55595e'); p(13, 13, 2, 3, '#55595e'); } }
     if (ch === 'Z') { if (open) { p(0, 0, T, T, '#121315'); p(0, 0, T, 3, '#8a8f94'); } else { p(0, 0, T, T, '#8a8f94'); for (let i = 1; i < 16; i += 3) p(0, i, T, 1, '#6b7075'); p(0, 14, T, 2, '#55595e'); } }
   };
 

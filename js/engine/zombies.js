@@ -20,7 +20,8 @@
     let threat = 0, chasing = 0;
     P.zombies.forEach(z => {
       const dx = s.px - z.x, dy = s.py - z.y, d = Math.hypot(dx, dy);
-      const hear = P.W.running ? 7.5 : (s.light ? 5.5 : 4.2);
+      const lit = s.light || s.flashOn;
+      const hear = P.W.running ? 7.5 : (lit ? 5.5 : 4.2);
       if (z.state !== 'chase' && d < hear && Z.los(z.x, z.y, s.px, s.py)) {
         z.state = 'chase'; z.lost = 0; s.risk = Math.min(100, s.risk + 1);
       }
@@ -30,6 +31,11 @@
         if (d > 11 || !Z.los(z.x, z.y, s.px, s.py)) z.lost += dt; else z.lost = 0;
         if (z.lost > 3.5) { z.state = 'back'; }
         chasing++;
+      } else if (z.state === 'alert') {
+        // 소리가 난 곳으로 가 본다
+        sp = 1.5; tx = z.ax; ty = z.ay;
+        z.alertT -= dt;
+        if (Math.hypot(z.ax - z.x, z.ay - z.y) < 0.6 || z.alertT <= 0) { z.state = 'back'; }
       } else if (z.state === 'back') {
         sp = SPEED.back; tx = z.hx; ty = z.hy;
         if (Math.hypot(z.hx - z.x, z.hy - z.y) < 0.4) { z.state = 'wander'; z.tx = z.x; z.ty = z.y; }
@@ -58,13 +64,24 @@
     Z.chasing = chasing;
   };
 
+  // 소음: 반경 안의 감염자가 소리 난 곳으로 몰려온다
+  Z.noise = function (x, y, r) {
+    let n = 0;
+    P.zombies.forEach(z => {
+      if (z.state === 'chase') return;
+      if (Math.hypot(z.x - x, z.y - y) <= r) { z.state = 'alert'; z.ax = x + (Math.random() - 0.5); z.ay = y + (Math.random() - 0.5); z.alertT = 8; n++; }
+    });
+    return n;
+  };
+
   Z.draw = function (x, cx, cy) {
     const spr = P.sprites.zombie;
     P.zombies.forEach(z => {
       const sx = Math.round(z.x * P.T - cx - 8), sy = Math.round(z.y * P.T - cy - 13);
-      if (sx < -20 || sy < -20 || sx > x.canvas.width + 20 || sy > x.canvas.height + 20) return;
+      if (sx < -20 || sy < -20 || sx > P.W.vw + 20 || sy > P.W.vh + 20) return;
       const f = Math.abs(z.anim % 2) < 1 ? 1 : 2;
       x.drawImage(spr[z.dir][f], sx, sy);
+      if (z.state === 'alert') { x.fillStyle = '#f0c36b'; x.fillRect(sx + 7, sy - 4, 2, 2); }
       if (z.state === 'chase') { x.fillStyle = '#ff5a4a'; x.fillRect(sx + 7, sy - 4, 2, 3); x.fillRect(sx + 7, sy, 2, 1); }
     });
   };

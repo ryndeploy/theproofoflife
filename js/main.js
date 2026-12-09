@@ -2,29 +2,25 @@
 (function (P) {
   const $ = P.$, esc = P.esc;
   P.paused = true;
-  let autosave = 0, hudCache = {};
+  let autosave = 0;
 
   /* ── 공용 ── */
   P.risk = n => { P.state.risk = P.clamp(P.state.risk + n, 0, 100); };
-  P.ui = {
-    inv() {
-      const s = P.state, e = $('inv');
-      if (!s.inv.length) { e.innerHTML = '<span class="empty">가진 것 없음</span>'; return; }
-      e.innerHTML = s.inv.map((id, i) => `<button type="button" data-use="${i}" title="${esc(P.items[id].desc)}"><kbd>${i + 1}</kbd>${esc(P.items[id].name)}</button>`).join('');
-    }
-  };
-  const set = (id, v, prop) => { const k = id + (prop || ''); if (hudCache[k] === v) return; hudCache[k] = v; if (prop) $(id).style[prop] = v; else $(id).textContent = v; };
-  function hud() {
-    const s = P.state;
-    set('hp', Math.round(s.hp)); set('hpBar', s.hp + '%', 'width');
-    set('st', Math.round(s.stamina)); set('stBar', s.stamina + '%', 'width');
-    const t = P.clock(s.minutes); set('hudTime', t);
-    set('hudBat', Math.round(s.battery));
-    const lv = s.threat > 0.75 ? 2 : s.threat > 0.35 ? 1 : 0;
-    if (hudCache.lv !== lv) { hudCache.lv = lv; const e = $('threat'); e.textContent = '위험 · ' + ['낮음', '주의', '추격당하는 중'][lv]; e.className = 'threat ' + ['', 'mid', 'high'][lv]; }
-    if (hudCache.light !== s.light) { hudCache.light = s.light; $('btnLight').classList.toggle('on', s.light); }
-    P.phone.status();
+
+  /* ── 16:9 기준(1920×1080) 화면 맞춤: 여백 없이 창을 꽉 채운다.
+        창 비율이 16:9가 아니면 월드 영역이 늘어나 남는 공간을 채운다. ── */
+  const BASE_W = 1920, BASE_H = 1080;
+  function fit() {
+    const st = $('stage');
+    const k = Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H);
+    P.stageScale = k;
+    st.style.width = Math.round(window.innerWidth / k) + 'px';
+    st.style.height = Math.round(window.innerHeight / k) + 'px';
+    st.style.transform = `scale(${k})`;
+    if (P.W && P.W.resize) P.W.resize();
   }
+  window.addEventListener('resize', fit);
+  fit();
 
   /* ── 오버레이 ── */
   const ov = $('overlay');
@@ -78,7 +74,9 @@
   function introScreen(name) {
     const ch = P.chapters[1];
     show(`<div class="ovcard"><div class="ko">CHAPTER 01</div><h2 class="logo" style="font-size:34px">${esc(ch.title)}</h2>${ch.intro.map(l => `<p style="margin:8px auto">${esc(l)}</p>`).join('')}
-      <div class="ovbtns"><button type="button" class="main" id="ovStart">시작하기</button></div><p style="font-size:11px">이동 WASD·방향키 · 달리기 Shift · 조사 E · 손전등 F</p></div>`);
+      <div class="ovbtns"><button type="button" class="main" id="ovStart">시작하기</button></div>
+      <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>E</kbd> 조사·수색</span><span><kbd>F</kbd> 손전등</span><span><kbd>I</kbd> 소지품</span><span><kbd>1</kbd>~<kbd>5</kbd> 빠른 사용</span><span><kbd>M</kbd> 종이 지도</span><span><kbd>P</kbd> 휴대폰 화면</span></div>
+      <p style="font-size:12px">허기와 갈증은 시간이 지나면 오른다. 휴대폰 배터리는 앱을 쓸수록 닳고, 0%가 되면 아무 연락도 받을 수 없다.</p></div>`);
     $('ovStart').onclick = () => boot(P.newState(name), true);
   }
 
@@ -86,22 +84,30 @@
     P.state = state;
     if (!fresh && state.hp <= 0) state.hp = 40;
     P.Z.init(fresh ? null : state.zombies);
-    hudCache = {};
-    $('zone').textContent = state.zone; $('pos').textContent = '구역 · ' + state.zone;
-    $('phonedim').style.opacity = state.settings.saver ? 0.28 : 0;
-    P.ui.inv(); P.phone.home(); P.phone.refresh();
+    P.ui.resetHud(); P.ui.close();
+    P.trade.init();
+    $('zone').textContent = state.zone;
+    P.ui.quick(); P.phone.home(); P.phone.refresh();
     P.W.say(fresh ? '퇴근길 골목. 휴대폰이 요란하게 울린다.' : '이어서 진행한다. 지금 할 일: ' + P.story.goal());
     hide();
     P.save();
     P.beep('msg');
   }
 
-  P.gameOver = function () {
+  P.gameOver = function (cause) {
+    if (P.paused && $('overlay').classList.contains('on')) return;
     P.paused = true;
     const sv = P.loadSave();
+    const inf = cause === 'infection';
+    if (inf) { const s = P.state; s.flags.ending_infected = true; }
+    const T = {
+      infection: ['INFECTED', '마지막 체온', '열이 끝없이 오른다. 흐려지는 화면 위로 시온의 이름이 떠 있다. 보내지 못한 메시지가 입력창에 남았다.'],
+      bleed: ['SIGNAL LOST', '신호 끊김', '피가 멈추지 않았다. 휴대폰 화면 위로 "읽지 않은 메시지"가 계속 쌓여 간다.'],
+      hurt: ['SIGNAL LOST', '신호 끊김', '휴대폰 화면 위로 "읽지 않은 메시지"가 계속 쌓여 간다.']
+    }[cause] || ['SIGNAL LOST', '신호 끊김', '휴대폰 화면 위로 "읽지 않은 메시지"가 계속 쌓여 간다.'];
     setTimeout(() => {
-      show(`<div class="ovcard"><div class="ko" style="color:#ff8a7c">SIGNAL LOST</div><h2 class="logo" style="font-size:34px">신호 끊김</h2><p>휴대폰 화면 위로 "읽지 않은 메시지"가 계속 쌓여 간다.</p><div class="ovbtns">${sv ? '<button type="button" class="main" id="ovRetry">마지막 저장에서 다시</button>' : ''}<button type="button" id="ovTitle">타이틀로</button></div></div>`);
-      if (sv) $('ovRetry').onclick = () => boot(P.loadSave(), false);
+      show(`<div class="ovcard"><div class="ko" style="color:#ff8a7c">${T[0]}</div><h2 class="logo" style="font-size:44px">${T[1]}</h2>${inf ? '<div class="ko" style="font-size:13px">감염 엔딩</div>' : ''}<p>${T[2]}</p><div class="ovbtns">${sv ? '<button type="button" class="main" id="ovRetry">마지막 저장에서 다시</button>' : ''}<button type="button" id="ovTitle">타이틀로</button></div></div>`);
+      if (sv) $('ovRetry').onclick = () => { const st = P.loadSave(); if (st.infection >= 95) st.infection = 60; if (st.hp <= 5) st.hp = 40; boot(st, false); };
       $('ovTitle').onclick = titleScreen;
     }, 700);
   };
@@ -121,24 +127,36 @@
     $('ovReset').onclick = () => { P.clearSave(); location.reload(); };
   };
 
-  /* ── 입력 ── */
-  const KEYMAP = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', shift: 'run' };
-  function toggleLight() {
+  /* ── 입력: 한글 입력기가 켜져 있어도 동작하도록 키 위치(e.code)로 판단한다 ── */
+  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ShiftLeft: 'run', ShiftRight: 'run' };
+  P.toggleLight = function (phoneOnly) {
     const s = P.state; if (!s) return;
-    if (!s.light && s.battery <= 2) { P.W.say('배터리가 거의 없어서 손전등을 켤 수 없다.'); return; }
-    s.light = !s.light; P.W.say(s.light ? '휴대폰 손전등을 켰다. 멀리까지 보이지만 배터리가 빨리 닳는다.' : '손전등을 껐다.');
-  }
+    if (!phoneOnly && P.inv.has('flashlight') && (s.flashOn || s.flashCharge > 0)) {
+      s.flashOn = !s.flashOn; s.light = false;
+      P.W.say(s.flashOn ? '손전등을 켰다. (건전지 ' + Math.round(s.flashCharge) + '%)' : '손전등을 껐다.');
+      return;
+    }
+    if (!s.light && (P.surv.dead() || s.battery <= 2)) { P.W.say('휴대폰 배터리가 없어서 손전등을 켤 수 없다.'); return; }
+    s.light = !s.light; s.flashOn = false;
+    if (s.light && !s.phone.screen) s.phone.screen = true;
+    P.W.say(s.light ? '휴대폰 손전등을 켰다. 멀리까지 보이지만 배터리가 빨리 닳는다.' : '손전등을 껐다.');
+    P.phone.status();
+  };
   document.addEventListener('keydown', e => {
-    if (e.target.closest('input,textarea') || !P.state || P.paused) return;
-    const k = e.key.toLowerCase();
-    if (KEYMAP[k]) { P.W.keys[KEYMAP[k]] = true; if (k.startsWith('arrow')) e.preventDefault(); return; }
+    if (e.target.closest('input,textarea,select') || !P.state || P.paused) return;
+    const c = e.code;
+    if (KEYMAP[c]) { P.W.keys[KEYMAP[c]] = true; if (c.startsWith('Arrow')) e.preventDefault(); return; }
+    if (c === 'Tab') e.preventDefault();
     if (e.repeat) return;
-    if (k === 'e') P.W.interact();
-    else if (k === 'f') toggleLight();
-    else if (k === 'escape') P.phone.back();
-    else if (/^[1-9]$/.test(k)) P.W.useItem(+k - 1);
+    if (c === 'KeyE' || c === 'Space') { e.preventDefault(); if (P.ui.panelOpen()) P.ui.close(); else P.W.interact(); }
+    else if (c === 'KeyF') P.toggleLight();
+    else if (c === 'KeyI' || c === 'Tab') P.ui.openInv();
+    else if (c === 'KeyM') P.ui.openMap();
+    else if (c === 'KeyP') P.phone.power();
+    else if (c === 'Escape') { if (P.ui.panelOpen()) P.ui.close(); else P.phone.back(); }
+    else if (/^Digit[1-5]$/.test(c)) P.W.useItem(+c.slice(5) - 1);
   });
-  document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (KEYMAP[k]) P.W.keys[KEYMAP[k]] = false; });
+  document.addEventListener('keyup', e => { if (KEYMAP[e.code]) P.W.keys[KEYMAP[e.code]] = false; });
   window.addEventListener('blur', () => { P.W.keys = {}; });
   document.querySelectorAll('#dpad button').forEach(b => {
     const d = b.dataset.dir;
@@ -147,9 +165,9 @@
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
   });
   $('btnInteract').onclick = () => P.state && !P.paused && P.W.interact();
-  $('btnPhone').onclick = () => P.state && P.phone.open('messages');
-  $('btnLight').onclick = toggleLight;
-  $('inv').addEventListener('click', e => { const b = e.target.closest('[data-use]'); if (b && !P.paused) P.W.useItem(+b.dataset.use); });
+  $('btnInv').onclick = () => P.state && !P.paused && P.ui.openInv();
+  $('btnMap').onclick = () => P.state && !P.paused && P.ui.openMap();
+  $('btnLight').onclick = () => P.toggleLight();
 
   /* ── 루프 ── */
   let last = performance.now();
@@ -159,14 +177,12 @@
     if (s && !P.paused) {
       s.elapsed += dt * 1000;
       s.minutes += dt / 6;
-      const drain = (s.settings.saver ? 1 / 160 : 1 / 80) + (s.light ? 1 / 20 : 0);
-      s.battery = Math.max(1, s.battery - drain * dt);
-      if (s.light && s.battery <= 1.5) { s.light = false; P.toast('배터리 부족 · 손전등 꺼짐'); }
-      P.W.update(dt); P.Z.update(dt); P.story.update(dt);
+      P.W.update(dt); P.Z.update(dt); P.surv.update(dt);
+      if (!P.paused) { P.story.update(dt); P.trade.update(dt); P.ui.update(); }
       autosave -= dt;
       if (autosave <= 0 && s.threat < 0.3 && s.hp > 0) { autosave = 15; P.save(); }
     }
-    if (s) { P.W.render(); P.phone.tick(dt); hud(); }
+    if (s) { P.W.render(); P.phone.tick(dt); P.ui.hud(); }
     requestAnimationFrame(frame);
   }
 
@@ -174,6 +190,7 @@
   window.move = (dx, dy) => { if (!P.state) return; const o = { x: P.state.px, y: P.state.py }; P.W.moveBody(o, dx * 0.45, dy * 0.45, 0.3); P.state.px = o.x; P.state.py = o.y; };
   window.interact = () => P.W.interact();
   window.usePhone = () => P.phone.open('messages');
+  window.openInventory = () => P.ui.openInv();
   window.say = t => P.toast(t);
   window.openApp = id => P.phone.open(id);
   window.closeApp = () => P.phone.home();
