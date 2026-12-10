@@ -59,8 +59,11 @@ window.POL = window.POL || {};
 
   // 효과음 (사용자 클릭 이후에만 재생 가능)
   let actx = null;
-  P.beep = function (kind) {
-    if (!P.state || !P.state.settings.sound || P.state.settings.saver) return;
+  // test: 설정 화면에서 들어 보기 (게임 중이 아니어도 울린다)
+  P.beep = function (kind, test) {
+    const o = P.opts || { sound: true, volume: 70 };
+    if (!o.sound || !o.volume) return;
+    if (!test && (!P.state || !P.state.settings.sound || P.state.settings.saver)) return;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       const o = actx.createOscillator(), g = actx.createGain();
@@ -68,7 +71,7 @@ window.POL = window.POL || {};
       o.type = kind === 'hit' ? 'square' : 'sine';
       o.frequency.setValueAtTime(f[0], actx.currentTime);
       o.frequency.setValueAtTime(f[1], actx.currentTime + 0.08);
-      g.gain.setValueAtTime(0.06, actx.currentTime);
+      g.gain.setValueAtTime(0.0001 + 0.09 * o.volume / 100, actx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.22);
       o.connect(g); g.connect(actx.destination);
       o.start(); o.stop(actx.currentTime + 0.24);

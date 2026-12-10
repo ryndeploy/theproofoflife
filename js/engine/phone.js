@@ -570,7 +570,7 @@
         <h4 class="ghead">연결</h4><div class="lcard">${toggle(ph.wifi, 'ptoggle', 'wifi', 'Wi-Fi', wifiTxt)}${toggle(ph.data, 'ptoggle', 'data', '모바일 데이터', ph.data ? '긴급 통신망 (불안정)' : '꺼짐 · 메시지를 받을 수 없습니다')}${toggle(ph.airplane, 'ptoggle', 'airplane', '비행기 탑승 모드', '통화와 메시지 수신이 멈춥니다')}</div>
         <h4 class="ghead">디스플레이</h4><div class="lcard pad"><div class="row"><span>밝기</span><b>${Math.round(ph.bright * 100)}%</b></div><input type="range" class="slider" min="10" max="100" value="${Math.round(ph.bright * 100)}" data-input="bright" aria-label="밝기"></div><div class="lcard">${toggle(ph.autoOff, 'ptoggle', 'autoOff', '화면 자동 꺼짐', '2분 동안 사용하지 않으면 화면을 끕니다')}</div>
         <h4 class="ghead">배터리</h4><div class="lcard"><button type="button" class="lrow" data-act="open" data-arg="care"><span class="ricon">${I.care}</span><span class="lmain"><b>배터리 ${Math.round(s.battery)}%</b><small>${ph.charging > 0 || ph.outlet ? '충전 중' : '앱별 사용량 보기'}</small></span></button>${toggle(st.saver, 'toggle', 'saver', '절전 모드', '배터리 소모를 줄이고 화면을 어둡게 합니다')}</div>
-        <h4 class="ghead">소리 및 게임</h4><div class="lcard">${toggle(st.sound, 'toggle', 'sound', '알림 소리', '메시지와 전화 소리')}${toggle(st.fast, 'toggle', 'fast', '빠른 대화', '상대가 답장하는 시간을 줄입니다')}</div>
+        <h4 class="ghead">소리 및 게임</h4><div class="lcard">${toggle(st.sound, 'toggle', 'sound', '알림 소리', '메시지와 전화 소리')}${toggle(st.fast, 'toggle', 'fast', '빠른 대화', '상대가 답장하는 시간을 줄입니다')}<button type="button" class="lrow" data-act="gamesettings"><span class="lmain"><b>게임 설정</b><small>창 화면·전체 화면, 소리 크기</small></span></button></div>
         <h4 class="ghead">저장</h4><div class="lcard pad"><div class="row"><span>마지막 저장</span><b>${s.savedAt ? new Date(s.savedAt).toLocaleTimeString('ko-KR') : '없음'}</b></div>
         ${confirmClear ? `<p class="hint">저장 데이터를 지우고 처음부터 시작할까요? 되돌릴 수 없습니다.</p><div class="btnrow"><button type="button" class="btn" data-act="clearno">취소</button><button type="button" class="btn danger" data-act="clearyes">지우고 처음부터</button></div>` : `<div class="btnrow"><button type="button" class="btn" data-act="savenow">지금 저장</button><button type="button" class="btn danger" data-act="clearask">저장 데이터 삭제</button></div>`}</div>
         <h4 class="ghead">저장 칸</h4><div class="lcard">${slotRows()}</div>
@@ -764,6 +764,7 @@
       }
       case 'slotno': confirmSlot = 0; PH.render(false); break;
       case 'exportsave': P.exportFromGame(); break;
+      case 'gamesettings': P.settingsFromGame(); break;
       case 'clearno': confirmClear = false; PH.render(false); break;
       case 'clearyes': P.clearSave(); location.reload(); break;
       case 'nofile': P.toast('파일을 열 수 있는 앱이 응답하지 않습니다'); break;

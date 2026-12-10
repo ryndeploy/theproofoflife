@@ -48,15 +48,34 @@
       } else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     } catch (e) { if (!quiet) fsNote('이 화면에서는 전체화면이 막혀 있습니다. 새 탭에서 열면 전체화면으로 할 수 있어요.'); }
   };
-  const fsSync = () => { $('fsBtn').classList.toggle('on', !!fsEl()); $('fsBtn').setAttribute('aria-label', fsEl() ? '전체화면 끝내기 (F10)' : '전체화면 (F10)'); setTimeout(fit, 60); };
+  /* ── 게임 설정 (저장 기록과 따로, 이 브라우저에 보관): 화면 모드, 소리 ── */
+  const OPT_KEY = 'proofOfLifeOptions';
+  P.opts = { display: 'full', sound: true, volume: 70 };
+  try {
+    const o = JSON.parse(localStorage.getItem(OPT_KEY) || 'null');
+    if (o && typeof o === 'object') {
+      if (o.display === 'full' || o.display === 'window') P.opts.display = o.display;
+      if (typeof o.sound === 'boolean') P.opts.sound = o.sound;
+      if (Number.isFinite(o.volume)) P.opts.volume = P.clamp(Math.round(o.volume), 0, 100);
+    }
+  } catch (e) { /* 읽지 못하면 기본값 */ }
+  P.setOpt = function (k, v) {
+    P.opts[k] = v;
+    try { localStorage.setItem(OPT_KEY, JSON.stringify(P.opts)); } catch (e) { /* 저장이 막혀도 이번 실행에는 적용 */ }
+  };
+  // 게임을 시작·이어할 때: 전체 화면으로 골라 두었으면 전체화면을 시도한다
+  P.applyDisplay = () => { if (P.opts.display === 'full') P.fullscreen(true, true); };
+  let setRefresh = null; // 설정 화면이 열려 있으면 화면 모드 표시를 새로 그린다
+
+  const fsSync = () => { $('fsBtn').classList.toggle('on', !!fsEl()); $('fsBtn').setAttribute('aria-label', fsEl() ? '전체화면 끝내기 (F10)' : '전체화면 (F10)'); P.setOpt('display', fsEl() ? 'full' : 'window'); if (setRefresh) setRefresh(); setTimeout(fit, 60); };
   document.addEventListener('fullscreenchange', fsSync);
   document.addEventListener('webkitfullscreenchange', fsSync);
   $('fsBtn').addEventListener('click', e => { e.currentTarget.blur(); P.fullscreen(); });
 
   /* ── 오버레이 ── */
   const ov = $('overlay');
-  function show(html) { ov.innerHTML = html; ov.classList.add('on'); P.paused = true; }
-  function hide() { ov.classList.remove('on'); ov.innerHTML = ''; P.paused = false; }
+  function show(html) { setRefresh = null; ov.innerHTML = html; ov.classList.add('on'); P.paused = true; }
+  function hide() { setRefresh = null; ov.classList.remove('on'); ov.innerHTML = ''; P.paused = false; }
 
   function titleScene() {
     const c = document.createElement('canvas'); c.width = 320; c.height = 140;
@@ -78,10 +97,11 @@
       <p>세상이 끝난 밤, 2년 동안 연락하지 않던 친구에게서 메시지가 왔다.<br>"살아 있으면 답장해."</p>
       <div class="ovbtns"><button type="button" class="main" id="ovCont" ${sv ? '' : 'disabled'}>${sv ? `이어하기 · ${esc(sv.name)} · ${P.clock(sv.minutes)} ${esc(sv.zone || '')}` : '이어하기 · 저장 없음'}</button>
       <button type="button" id="ovNew">새 게임</button>
-      <div class="pair"><button type="button" id="ovLoad">불러오기</button><button type="button" id="ovExport" ${sv ? '' : 'disabled'}>내보내기</button></div></div></div>`);
+      <div class="pair"><button type="button" id="ovLoad">불러오기</button><button type="button" id="ovExport" ${sv ? '' : 'disabled'}>내보내기</button><button type="button" id="ovSet">설정</button></div></div></div>`);
     $('ovNew').onclick = () => sv ? confirmNew() : nameScreen();
-    if (sv) $('ovCont').onclick = () => { P.fullscreen(true, true); boot(sv, false); };
+    if (sv) $('ovCont').onclick = () => { P.applyDisplay(); boot(sv, false); };
     $('ovLoad').onclick = loadScreen;
+    $('ovSet').onclick = () => settingsScreen(titleScreen);
     if (sv) $('ovExport').onclick = () => exportScreen(sv, titleScreen);
     (sv ? $('ovCont') : $('ovNew')).focus();
   }
@@ -127,7 +147,7 @@
   function confirmLoad(st, from) {
     const cur = P.loadSave();
     const m = P.saves.label(P.saves.meta(st));
-    const go = () => { P.writeSave(st); P.fullscreen(true, true); boot(P.loadSave() || st, false); };
+    const go = () => { P.writeSave(st); P.applyDisplay(); boot(P.loadSave() || st, false); };
     if (!cur) { go(); return; }
     const c = P.saves.label(P.saves.meta(cur));
     show(`<div class="dialog"><p style="font-size:15px;line-height:1.8">${esc(from)}에서 읽은 기록으로 바꿀까?<br>불러올 기록: <b>${esc(m.title)} · ${esc(m.sub)}</b><br>지금 이어하던 기록: <b>${esc(c.title)} · ${esc(c.sub)}</b><br><span style="color:#8d9ba1">바뀌기 전 기록이 필요하면 먼저 내보내기를 해 두세요.</span></p>
@@ -160,6 +180,49 @@
     exportScreen(P.state, hide);
   };
 
+  /* ── 설정: 화면 모드(창 화면/전체 화면), 소리(켜기/끄기, 음량) ── */
+  function settingsScreen(back) {
+    const seg = (id, items, cur) => `<div class="seg" role="group" id="${id}">${items.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === cur}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    show(`<div class="ovcard wide setcard"><div class="ko">설정</div>
+      <div class="ovsec">화면</div>
+      <div id="setDispWrap"></div>
+      <p class="setnote" id="setDispNote"></p>
+      <div class="ovsec">소리</div>
+      <div id="setSoundWrap"></div>
+      <label class="setvol" for="setVol"><span>음량</span><input type="range" id="setVol" min="0" max="100" step="5"><b id="setVolV"></b></label>
+      <div class="ovrow" style="margin-top:28px"><button type="button" class="main" id="setBack">돌아가기</button></div></div>`);
+    const fsAllowed = document.fullscreenEnabled !== false || document.webkitFullscreenEnabled;
+    const drawDisp = () => {
+      const cur = fsEl() ? 'full' : 'window';
+      $('setDispWrap').innerHTML = seg('setDisp', [['window', '창 화면'], ['full', '전체 화면']], cur);
+      $('setDispNote').textContent = !fsAllowed ? '이 화면에서는 전체화면이 막혀 있습니다. 새 탭에서 열면 전체 화면을 쓸 수 있어요.'
+        : cur === 'full' ? '1920×1080 모니터에서 여백 없이 꽉 찹니다. Esc나 F10으로 창 화면으로 돌아갈 수 있어요.'
+          : '브라우저 창 안에 16:9로 띄웁니다. 게임을 시작할 때도 창 화면으로 유지합니다.';
+      $('setDisp').querySelectorAll('button').forEach(b => b.onclick = () => {
+        P.setOpt('display', b.dataset.v);
+        P.fullscreen(b.dataset.v === 'full');
+        setTimeout(drawDisp, 250);
+      });
+    };
+    const drawSound = () => {
+      $('setSoundWrap').innerHTML = seg('setSound', [['on', '소리 켜기'], ['off', '소리 끄기']], P.opts.sound ? 'on' : 'off');
+      $('setSound').querySelectorAll('button').forEach(b => b.onclick = () => {
+        P.setOpt('sound', b.dataset.v === 'on'); drawSound();
+        if (P.opts.sound) P.beep('item', true);
+      });
+      $('setVol').value = P.opts.volume; $('setVol').disabled = !P.opts.sound;
+      $('setVolV').textContent = P.opts.volume + '%';
+    };
+    $('setVol').oninput = e => { P.setOpt('volume', +e.target.value); $('setVolV').textContent = P.opts.volume + '%'; };
+    $('setVol').onchange = () => P.beep('msg', true);
+    drawDisp(); drawSound();
+    setRefresh = drawDisp;
+    $('setBack').onclick = back;
+    $('setBack').focus();
+  }
+  // 게임 중 휴대폰 설정 앱에서 열기: 닫으면 게임을 이어간다
+  P.settingsFromGame = () => settingsScreen(hide);
+
   function confirmNew() {
     show(`<div class="dialog"><p style="font-size:13px;line-height:1.8">새 게임을 시작하면 이어하던 기록이 지워져.<br>정말 처음부터 시작할까?</p><div class="ovbtns"><button type="button" class="main" id="ovYes">처음부터 시작</button><button type="button" id="ovNo">돌아가기</button></div></div>`);
     $('ovYes').onclick = () => { P.clearSave(); nameScreen(); };
@@ -169,18 +232,31 @@
     show(`<div class="ovcard"><div class="ko">PROFILE</div><p>26세, 중소기업 사무직 회사원.<br>오늘도 야근을 마치고 집으로 가던 길이었다.</p>
       <form class="nameform" id="nameForm" autocomplete="off"><label for="nameIn" style="font-size:13px">내 이름</label>
       <input id="nameIn" maxlength="6" placeholder="친구들이 부르는 이름" aria-describedby="nameMsg">
-      <small id="nameMsg">최대 6자. 메시지와 전화에서 이 이름으로 불린다.</small>
-      <button type="submit" id="nameGo" disabled>이 이름으로 시작</button></form></div>`);
+      <small id="nameMsg">최대 6자. 모든 인물이 이 이름으로 부른다.</small>
+      <button type="submit" id="nameGo">이 이름으로 시작</button></form></div>`);
     const inp = $('nameIn'), go = $('nameGo'), msg = $('nameMsg');
     inp.focus();
     inp.addEventListener('input', () => {
       const v = inp.value.trim();
       const bad = /[<>{}\\]/.test(v);
-      go.disabled = !v || bad;
+      go.disabled = bad;
       msg.className = bad ? 'err' : '';
-      msg.textContent = bad ? '이름에 쓸 수 없는 기호가 있어.' : v ? `시온이 "${v}${P.hasBatchim(v) ? '아' : '야'}" 하고 부를 거야.` : '최대 6자. 메시지와 전화에서 이 이름으로 불린다.';
+      msg.textContent = bad ? '이름에 쓸 수 없는 기호가 있어.' : v ? `모두가 "${v}${P.hasBatchim(v) ? '아' : '야'}" 하고 부를 거야.` : '최대 6자. 모든 인물이 이 이름으로 부른다.';
     });
-    $('nameForm').addEventListener('submit', e => { e.preventDefault(); if (!go.disabled) introScreen(inp.value.trim()); });
+    $('nameForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (go.disabled) return;
+      const v = inp.value.trim();
+      if (!v) { nameRetry(); return; }
+      introScreen(v);
+    });
+  }
+  // 이름을 비워 두고 시작하려 하면: 다시 입력하게 한다
+  function nameRetry() {
+    show(`<div class="dialog" role="alertdialog" aria-labelledby="nrMsg"><p id="nrMsg" style="line-height:1.8">이름을 1글자 이상 입력해 줘.<br><span style="color:#8d9ba1;font-size:16px">모든 인물이 이 이름으로 너를 부른다.</span></p>
+      <div class="ovbtns"><button type="button" class="main" id="nrGo">다시 입력하기</button></div></div>`);
+    $('nrGo').onclick = nameScreen;
+    $('nrGo').focus();
   }
   function introScreen(name) {
     const ch = P.chapters[1];
@@ -188,7 +264,7 @@
       <div class="ovbtns"><button type="button" class="main" id="ovStart">시작하기</button></div>
       <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>E</kbd> 조사·수색</span><span><kbd>F</kbd> 손전등</span><span><kbd>I</kbd> 소지품</span><span><kbd>1</kbd>~<kbd>5</kbd> 빠른 사용</span><span><kbd>M</kbd> 종이 지도</span><span><kbd>P</kbd> 휴대폰 화면</span></div>
       <p style="font-size:12px">허기와 갈증은 시간이 지나면 오른다. 휴대폰 배터리는 앱을 쓸수록 닳고, 0%가 되면 아무 연락도 받을 수 없다.</p></div>`);
-    $('ovStart').onclick = () => { P.fullscreen(true, true); boot(P.newState(name), true); };
+    $('ovStart').onclick = () => { P.applyDisplay(); boot(P.newState(name), true); };
   }
 
   function boot(state, fresh) {
