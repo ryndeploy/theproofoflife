@@ -8,7 +8,7 @@
   P.risk = n => { P.state.risk = P.clamp(P.state.risk + n, 0, 100); };
 
   /* ── 화면 맞춤: 16:9(1920×1080) 고정. 창에 맞춰 가장 크게 띄우고,
-        창 비율이 16:9가 아니면 남는 위아래·좌우는 게임 톤의 배경으로 채운다. ── */
+        창 비율이 16:9가 아니면 가운데에 두고 남는 곳은 비워 둔다(검정). ── */
   const BASE_W = 1920, BASE_H = 1080;
   function fit() {
     const st = $('stage');
@@ -18,7 +18,7 @@
     st.style.width = BASE_W + 'px';
     st.style.height = BASE_H + 'px';
     st.style.left = Math.round((vw - BASE_W * k) / 2) + 'px';
-    st.style.top = '0px'; // 위쪽에 붙인다: 화면 위에 여백이 생기지 않게
+    st.style.top = Math.round((vh - BASE_H * k) / 2) + 'px'; // 가운데: 남는 위아래·좌우는 쓰지 않는 검은 공간
     st.style.transform = `scale(${k})`;
     $('rotateHint').classList.toggle('on', vh > vw * 1.05);
     if (P.W && P.W.resize) P.W.resize();
