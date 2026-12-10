@@ -78,15 +78,15 @@
   function hide() { setRefresh = null; ov.classList.remove('on'); ov.innerHTML = ''; P.paused = false; }
 
   function titleScene() {
-    const c = document.createElement('canvas'); c.width = 320; c.height = 140;
+    const c = document.createElement('canvas'); c.width = 640; c.height = 280;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-    x.drawImage(P.W.mapCanvas(), 0, 96, 320, 140, 0, 0, 320, 140);
-    const pl = P.sprites.player.down[0]; x.drawImage(pl, 44, 40);
-    const z = P.sprites.zombie;
-    x.drawImage(z.left[1], 170, 52); x.drawImage(z.down[1], 230, 30);
-    x.fillStyle = 'rgba(3,6,14,.72)'; x.fillRect(0, 0, 320, 140);
-    const g = x.createRadialGradient(52, 50, 0, 52, 50, 60); g.addColorStop(0, 'rgba(255,230,170,.32)'); g.addColorStop(1, 'rgba(255,230,170,0)'); x.fillStyle = g; x.fillRect(0, 0, 320, 140);
-    x.drawImage(pl, 44, 40);
+    x.drawImage(P.W.mapCanvas(), 0, 192, 640, 280, 0, 0, 640, 280);
+    const pl = P.sprites.player.down[0];
+    const zs = P.sprites.zombies;
+    x.drawImage(zs.office.left[1], 340, 104); x.drawImage(zs.casual.down[1], 460, 60); x.drawImage(zs.office.reach.left, 400, 150);
+    x.fillStyle = 'rgba(3,6,14,.72)'; x.fillRect(0, 0, 640, 280);
+    const g = x.createRadialGradient(104, 100, 0, 104, 100, 120); g.addColorStop(0, 'rgba(255,230,170,.32)'); g.addColorStop(1, 'rgba(255,230,170,0)'); x.fillStyle = g; x.fillRect(0, 0, 640, 280);
+    x.drawImage(pl, 88, 80);
     return c.toDataURL('image/png');
   }
 

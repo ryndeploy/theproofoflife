@@ -107,24 +107,38 @@
     return n;
   };
 
+  // 감염자 종류: 출몰 구역으로 정한다
+  Z.kindAt = function (x, y, i) {
+    const zn = P.zoneAt(x, y);
+    if (zn.indexOf('경찰') >= 0) return 'police';
+    if (zn === '병원' || zn === '약국') return 'patient';
+    if (zn.indexOf('회사') >= 0 || zn === '편의점 거리') return i % 3 ? 'office' : 'casual';
+    return i % 2 ? 'casual' : 'office';
+  };
+
   Z.draw = function (x, cx, cy) {
-    const spr = P.sprites.zombie, tm = performance.now() / 1000;
-    const p = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
-    P.zombies.forEach(z => {
-      let sx = Math.round(z.x * P.T - cx - 8), sy = Math.round(z.y * P.T - cy - 13);
-      if (sx < -20 || sy < -20 || sx > P.W.vw + 20 || sy > P.W.vh + 20) return;
-      if (z.state === 'stagger') sx += Math.round(Math.sin(tm * 18) * 1);
+    const T = P.T, zm = P.W.z, tm = performance.now() / 1000;
+    const R = v => Math.round(v * zm) / zm;
+    const marks = [];
+    P.zombies.forEach((z, i) => {
+      let sx = R(z.x * T - cx - 16), sy = R(z.y * T - cy - 26);
+      if (sx < -40 || sy < -40 || sx > P.W.vw + 40 || sy > P.W.vh + 40) return;
+      if (!z.kind) z.kind = Z.kindAt(z.hx, z.hy, i);
+      const spr = P.sprites.zombies[z.kind] || P.sprites.zombie;
+      if (z.state === 'stagger') sx += Math.round(Math.sin(tm * 18) * 2);
       if (z.state === 'grab') sy += Math.round(Math.sin(tm * 30));
-      const f = Math.abs(z.anim % 2) < 1 ? 1 : 2;
-      x.drawImage(spr[z.dir][f], sx, sy);
-      // 팔 뻗기 / 붙잡기: 바라보는 쪽으로 손이 나온다
-      if (z.state === 'windup' || z.state === 'grab') {
-        const v = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[z.dir];
-        const reach = z.state === 'grab' ? 5 : Math.round((1 - Math.max(0, z.wT) / WINDUP_T) * 5);
-        const hx = sx + 7 + v[0] * (4 + reach), hy = sy + 8 + v[1] * (3 + reach);
-        p(hx - 2, hy, 2, 2, '#8fa07f'); p(hx + 2, hy, 2, 2, '#8fa07f');
-      }
-      // 머리 위 표시: 노랑 = 의심·발견, 빨강 = 추격, 빨강 깜빡 = 공격 직전, 회색 = 비틀
+      let img;
+      if (z.state === 'grab' || (z.state === 'windup' && z.wT < WINDUP_T * 0.6)) img = spr.reach[z.dir];
+      else if (z.state === 'spot' || z.state === 'windup' || z.state === 'stagger') img = spr[z.dir][0];
+      else img = spr[z.dir][P.walkFrame(z.anim * 1.4)];
+      x.drawImage(img, sx, sy);
+      marks.push([z, z.x * 16 - cx / 2, z.y * 16 - cy / 2]);
+    });
+    // 머리 위 표시 (16px 단위로): 노랑 = 의심·발견, 빨강 = 추격, 빨강 깜빡 = 공격 직전, 회색 = 비틀
+    x.setTransform(zm * 2, 0, 0, zm * 2, 0, 0);
+    const p = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+    marks.forEach(([z, mx, my]) => {
+      const sx = Math.round(mx - 8), sy = Math.round(my - 13);
       const mark = (c) => { p(sx + 7, sy - 6, 2, 4, c); p(sx + 7, sy - 1, 2, 1, c); };
       if (z.state === 'alert') { p(sx + 7, sy - 4, 2, 2, '#f0c36b'); }
       else if (z.state === 'spot') mark('#ffd84a');
@@ -133,5 +147,6 @@
       else if (z.state === 'grab') mark('#ff2a2a');
       else if (z.state === 'stagger') { const a = tm * 8; p(sx + 7 + Math.round(Math.cos(a) * 4), sy - 3 + Math.round(Math.sin(a) * 2), 2, 2, '#c9d1d4'); p(sx + 7 - Math.round(Math.cos(a) * 4), sy - 3 - Math.round(Math.sin(a) * 2), 2, 2, '#c9d1d4'); }
     });
+    x.setTransform(zm, 0, 0, zm, 0, 0);
   };
 })(window.POL);

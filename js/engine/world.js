@@ -2,7 +2,7 @@
    캔버스는 실제 화면 해상도로 그리고, 픽셀 아트는 정수 배율로 확대해 선명하게 보인다. */
 (function (P) {
   const W = P.W = { keys: {}, running: false, iframes: 0, flash: 0, walk: 0, hint: null, search: null, z: 3, vw: 400, vh: 300, crouch: false, grab: null, shoveCd: 0, shoveFx: 0 };
-  const T = 16;
+  const T = P.T; // 한 칸 32px
   let cv, x, lightCv, lx, mapCv, lamps = [], doors = [];
 
   W.init = function () {
@@ -12,8 +12,9 @@
     P.sprites = {
       player: P.makeChar(P.playerSprite),
       zombie: P.makeChar(P.zombieSprite),
+      zombies: Object.fromEntries(Object.keys(P.zombieKinds).map(k => [k, P.makeChar(P.zombieKinds[k])])),
       seoyun: P.makeChar(P.characters.seoyun.sprite),
-      student: P.makeChar({ skin: '#ecc6a6', hair: '#1d1a1c', shirt: '#e9ecef', shirt2: '#2b3a5c', pants: '#2b3a5c', accent: '#b8323a', hairStyle: 'bob' })
+      student: P.makeChar({ skin: '#ecc6a6', hair: '#1d1a1c', shirt: '#e9ecef', shirt2: '#2b3a5c', pants: '#2b3a5c', accent: '#b8323a', hairStyle: 'bob', outfit: 'uniform', skirt: '#2b3a5c', blush: true })
     };
     lamps = []; doors = [];
     P.map.grid.forEach((row, y) => row.forEach((c, i) => {
@@ -32,7 +33,7 @@
     const k = (P.stageScale || 1) * (window.devicePixelRatio || 1);
     const dw = Math.round(cw * k), dh = Math.round(ch * k);
     if (cv.width !== dw || cv.height !== dh) { cv.width = dw; cv.height = dh; }
-    W.z = Math.max(2, Math.round(dh / 300));
+    W.z = Math.max(1, Math.round(dh / 600));
     W.vw = dw / W.z; W.vh = dh / W.z;
     lightCv.width = Math.ceil(W.vw) + 1; lightCv.height = Math.ceil(W.vh) + 1;
   };
@@ -364,7 +365,7 @@
   const npcSpr = {};
   function npcSprite(n) {
     if (n.kind === 'rescue') return P.sprites.student;
-    if (!npcSpr[n.who]) npcSpr[n.who] = P.makeChar({ skin: '#dcb492', hair: '#2a2420', shirt: n.color, shirt2: '#1f262c', pants: '#2c2f36', accent: '#d8d8d0', hairStyle: 'short', bag: '#3a3a3a' });
+    if (!npcSpr[n.who]) npcSpr[n.who] = P.makeChar({ skin: '#dcb492', hair: '#2a2420', shirt: n.color, shirt2: '#1f262c', pants: '#2c2f36', accent: P.tone(n.color, -0.35), hairStyle: 'short', outfit: 'hoodie', hat: 'beanie', bag: '#3a3a3a' });
     return npcSpr[n.who];
   }
 
@@ -379,43 +380,49 @@
     x.fillStyle = '#05080d'; x.fillRect(0, 0, cv.width, cv.height);
     x.setTransform(z, 0, 0, z, 0, 0);
     x.drawImage(mapCv, cx, cy, vw, vh, 0, 0, vw, vh);
-    const on = (tx, ty) => tx * T - cx > -32 && ty * T - cy > -32 && tx * T - cx < vw + 16 && ty * T - cy < vh + 16;
+    const on = (tx, ty) => tx * T - cx > -64 && ty * T - cy > -64 && tx * T - cx < vw + 32 && ty * T - cy < vh + 32;
+    // 작은 표시는 예전 16px 단위로 그린다 (q: 16px 단위 좌표 변환)
+    const u16 = () => x.setTransform(z * T / 16, 0, 0, z * T / 16, 0, 0), u32 = () => x.setTransform(z, 0, 0, z, 0, 0);
+    const qx = cx * 16 / T, qy = cy * 16 / T;
     // 문
     doors.forEach(d => { if (on(d.x, d.y)) P.drawDoor(x, d.c, W.doorOpen(d.c, d.x, d.y), d.x * T - cx, d.y * T - cy); });
     // 이미 뒤진 곳은 어둡게, 남은 물건이 있으면 점 표시
+    u16();
     Object.keys(s.containers).forEach(k => {
       if (k.startsWith('g:')) return;
       const [tx, ty] = k.split(',').map(Number);
       if (!on(tx, ty)) return;
       const list = s.containers[k];
-      if (!list.length) { x.fillStyle = 'rgba(0,0,0,.38)'; x.fillRect(tx * T - cx + 1, ty * T - cy + 1, 14, 14); }
-      else { x.fillStyle = '#f2c94c'; x.fillRect(tx * T - cx + 12, ty * T - cy + 2, 2, 2); }
+      if (!list.length) { x.fillStyle = 'rgba(0,0,0,.38)'; x.fillRect(tx * 16 - qx + 1, ty * 16 - qy + 1, 14, 14); }
+      else { x.fillStyle = '#f2c94c'; x.fillRect(tx * 16 - qx + 12, ty * 16 - qy + 2, 2, 2); }
     });
     // 내려놓은 물건 꾸러미
-    P.inv.piles().forEach(k => { const [tx, ty] = k.slice(2).split(',').map(Number); if (!on(tx, ty)) return; const px = tx * T - cx, py = ty * T - cy; x.fillStyle = '#5b4a36'; x.fillRect(px + 4, py + 7, 8, 7); x.fillStyle = '#7a6448'; x.fillRect(px + 5, py + 6, 6, 2); x.fillStyle = '#2b2219'; x.fillRect(px + 7, py + 5, 2, 2); });
+    P.inv.piles().forEach(k => { const [tx, ty] = k.slice(2).split(',').map(Number); if (!on(tx, ty)) return; const px = tx * 16 - qx, py = ty * 16 - qy; x.fillStyle = '#5b4a36'; x.fillRect(px + 4, py + 7, 8, 7); x.fillStyle = '#7a6448'; x.fillRect(px + 5, py + 6, 6, 2); x.fillStyle = '#2b2219'; x.fillRect(px + 7, py + 5, 2, 2); });
     // 바닥 아이템 반짝임
-    P.spots.forEach(sp => { if (sp.floor && !s.taken[sp.id] && on(sp.x, sp.y)) { const a = 0.5 + Math.sin(tm * 4) * 0.5; x.fillStyle = `rgba(255,240,170,${0.4 + a * 0.6})`; x.fillRect(sp.x * T - cx + 5, sp.y * T - cy + 7, 6, 4); x.fillStyle = '#2b4f7a'; x.fillRect(sp.x * T - cx + 6, sp.y * T - cy + 8, 2, 2); } });
+    P.spots.forEach(sp => { if (sp.floor && !s.taken[sp.id] && on(sp.x, sp.y)) { const a = 0.5 + Math.sin(tm * 4) * 0.5; x.fillStyle = `rgba(255,240,170,${0.4 + a * 0.6})`; x.fillRect(sp.x * 16 - qx + 5, sp.y * 16 - qy + 7, 6, 4); x.fillStyle = '#2b4f7a'; x.fillRect(sp.x * 16 - qx + 6, sp.y * 16 - qy + 8, 2, 2); } });
+    u32();
     // 사람들 (서윤, 거래 상대, 구조 요청자)
-    if (s.flags.store_open) x.drawImage(P.sprites.seoyun.down[0], R(34.5 * T - cx - 8), R(6.9 * T - cy - 13));
+    if (s.flags.store_open) x.drawImage(P.sprites.seoyun.down[0], R(34.5 * T - cx - 16), R(6.9 * T - cy - 26));
     P.trade.npcs().forEach(n => {
       if (!on(n.x, n.y)) return;
       const sp = npcSprite(n), dir = Math.abs(s.px - n.x) > Math.abs(s.py - n.y) ? (s.px > n.x ? 'right' : 'left') : (s.py > n.y ? 'down' : 'up');
-      x.drawImage(sp[dir][0], R(n.x * T - cx - 8), R(n.y * T - cy - 13));
-      x.fillStyle = n.kind === 'rescue' ? '#ff6b6b' : '#f2c94c'; x.fillRect(R(n.x * T - cx - 1), R(n.y * T - cy - 19 + Math.sin(tm * 4)), 3, 3);
+      x.drawImage(sp[dir][0], R(n.x * T - cx - 16), R(n.y * T - cy - 26));
+      x.fillStyle = n.kind === 'rescue' ? '#ff6b6b' : '#f2c94c'; x.fillRect(R(n.x * T - cx - 2), R(n.y * T - cy - 36 + Math.sin(tm * 4) * 2), 5, 5);
     });
     P.Z.draw(x, cx, cy);
     // 플레이어
-    const f = W.moving ? (Math.floor(W.walk * 3) % 2 ? 1 : 2) : 0;
-    const psx = R(s.px * T - cx - 8) + (W.grab ? Math.round(Math.sin(tm * 40)) : 0), psy = R(s.py * T - cy - 13);
+    const f = W.moving ? P.walkFrame(W.walk * (W.crouch ? 6 : 4)) : 0;
+    const psx = R(s.px * T - cx - 16) + (W.grab ? Math.round(Math.sin(tm * 40)) : 0), psy = R(s.py * T - cy - 26);
     if (!(W.iframes > 0 && !W.grab && Math.floor(tm * 12) % 2)) {
-      if (W.crouch) x.drawImage(P.sprites.player[s.dir][f], 0, 0, 16, 16, psx, psy + 3, 16, 13); // 웅크린 자세: 낮고 납작하게
-      else x.drawImage(P.sprites.player[s.dir][f], psx, psy);
+      const ps = P.sprites.player;
+      x.drawImage(W.crouch ? ps.crouch[s.dir][f] : ps[s.dir][f], psx, psy);
     }
     if (W.shoveFx > 0) { // 밀치기: 바라보는 쪽으로 짧은 호
       const [fx, fy] = DIRV[s.dir], a = W.shoveFx / 0.2;
       x.fillStyle = `rgba(230,240,236,${a * 0.8})`;
-      const ox = s.px * T - cx + fx * 9, oy = s.py * T - cy - 5 + fy * 8;
-      if (fx) x.fillRect(R(ox), R(oy - 5), 2, 10); else x.fillRect(R(ox - 5), R(oy), 10, 2);
+      const ox = s.px * T - cx + fx * 20, oy = s.py * T - cy - 10 + fy * 16;
+      if (fx) { x.fillRect(R(ox), R(oy - 9), 3, 18); x.fillRect(R(ox - fx * 2), R(oy - 12), 3, 3); x.fillRect(R(ox - fx * 2), R(oy + 9), 3, 3); }
+      else { x.fillRect(R(ox - 9), R(oy), 18, 3); x.fillRect(R(ox - 12), R(oy - fy * 2), 3, 3); x.fillRect(R(ox + 9), R(oy - fy * 2), 3, 3); }
     }
 
     // 조명: 저해상도 빛 지도를 만들어 부드럽게 확대해서 덮는다
@@ -434,12 +441,13 @@
     x.drawImage(lightCv, 0, 0);
     // 가로등의 따뜻한 빛
     x.globalCompositeOperation = 'lighter';
-    lamps.forEach(l => { const gx = l.x * T - cx, gy = l.y * T - cy + 8; if (gx < -50 || gy < -50 || gx > vw + 50 || gy > vh + 50) return; const g = x.createRadialGradient(gx, gy, 0, gx, gy, 40); g.addColorStop(0, 'rgba(255,200,120,0.16)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(gx - 40, gy - 40, 80, 80); });
+    lamps.forEach(l => { const gx = l.x * T - cx, gy = l.y * T - cy + 16; if (gx < -100 || gy < -100 || gx > vw + 100 || gy > vh + 100) return; const g = x.createRadialGradient(gx, gy, 0, gx, gy, 80); g.addColorStop(0, 'rgba(255,200,120,0.16)'); g.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = g; x.fillRect(gx - 80, gy - 80, 160, 160); });
     x.globalCompositeOperation = 'source-over';
     x.imageSmoothingEnabled = false;
 
     // 머리 위 표시: 조사 대상 이름, 수색 진행
-    const hx = s.px * T - cx, hy = s.py * T - cy - 22;
+    u16();
+    const hx = s.px * 16 - qx, hy = s.py * 16 - qy - 22;
     if (W.grab) {
       const gr = W.grab, bw = 40, bx = Math.round(hx - bw / 2), by = Math.round(hy - 10);
       x.fillStyle = 'rgba(8,12,18,.9)'; x.fillRect(bx - 2, by - 2, bw + 4, 19);
@@ -464,6 +472,7 @@
       x.fillStyle = '#0b1018'; x.fillText('E', bx + 4, hy + 2);
       x.fillStyle = '#e8f1ee'; x.fillText(label, bx + 13, hy + 2);
     }
+    u32();
     // 피격, 위험, 감염
     if (W.flash > 0) { x.fillStyle = `rgba(200,30,30,${W.flash})`; x.fillRect(0, 0, vw, vh); }
     const danger = Math.max(s.threat > 0.5 ? (s.threat - 0.5) * 0.7 : 0, s.infection >= 60 ? (s.infection - 60) / 120 : 0, s.hp < 25 ? (25 - s.hp) / 60 : 0);

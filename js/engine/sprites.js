@@ -1,62 +1,11 @@
-/* 픽셀 아트: 외부 이미지 없이 코드로 타일, 캐릭터, 사진을 그린다. 타일 크기 16px. */
+/* 픽셀 아트: 외부 이미지 없이 코드로 타일과 사진을 그린다.
+   월드 단위는 한 칸 32px(P.T). 타일은 아직 16px로 그린 뒤 2배로 키운다 (32px 타일로 다시 그리는 중). */
 (function (P) {
-  const T = 16;
-  P.T = T;
+  const T = 16;       // 타일 그림 기준
+  P.T = 32;           // 월드 한 칸 크기
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
 
-  /* ───────── 캐릭터 ───────── */
-  function drawHuman(x, o, dir, f) {
-    const p = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
-    const eye = o.zombie ? '#d0453a' : '#191414', shoe = '#15161a';
-    p(3, 14, 10, 2, 'rgba(0,0,0,.35)');
-    const lift = [0, f === 1 ? 1 : 0, f === 2 ? 1 : 0];
-    if (dir === 'down' || dir === 'up') {
-      p(5, 11, 2, 3 - lift[1], o.pants); p(9, 11, 2, 3 - lift[2], o.pants);
-      p(5, 13 - lift[1], 2, 1, shoe); p(9, 13 - lift[2], 2, 1, shoe);
-      p(4, 7, 8, 5, o.shirt); p(11, 7, 1, 5, o.shirt2); p(4, 11, 8, 1, o.shirt2);
-      if (o.zombie && dir === 'down') { p(3, 8, 2, 2, o.shirt2); p(11, 8, 2, 2, o.shirt2); p(4, 10, 2, 2, o.skin); p(10, 10, 2, 2, o.skin); p(6, 9, 3, 2, o.accent); }
-      else {
-        const sw = f === 0 ? 0 : (f === 1 ? 1 : -1);
-        p(3, 7 + Math.max(0, sw), 1, 4, o.shirt2); p(12, 7 + Math.max(0, -sw), 1, 4, o.shirt2);
-        p(3, 11 + Math.max(0, sw), 1, 1, o.skin); p(12, 11 + Math.max(0, -sw), 1, 1, o.skin);
-      }
-      if (o.tie && dir === 'down') { p(7, 7, 2, 1, '#f4f6f8'); p(7, 8, 2, 3, o.accent); }
-      if (o.bag) { if (dir === 'down') p(12, 8, 2, 4, o.bag); else p(2, 8, 2, 4, o.bag); }
-      if (dir === 'down') {
-        p(4, 1, 8, 3, o.hair); p(5, 3, 6, 4, o.skin); p(4, 3, 1, 3, o.hair); p(11, 3, 1, 3, o.hair);
-        p(5, 3, 3, 1, o.hair); if (o.hairStyle !== 'messy') p(10, 3, 1, 1, o.hair);
-        if (o.hairStyle === 'pony' || o.hairStyle === 'bob') { p(4, 4, 1, 4, o.hair); p(11, 4, 1, 4, o.hair); }
-        if (o.hairStyle === 'messy') { p(6, 0, 1, 1, o.hair); p(9, 0, 2, 1, o.hair); }
-        p(6, 5, 1, 1, eye); p(9, 5, 1, 1, eye);
-        if (o.zombie) p(7, 6, 2, 1, '#5b2a26');
-      } else {
-        p(4, 1, 8, 6, o.hair); p(3, 4, 1, 1, o.skin); p(12, 4, 1, 1, o.skin);
-        if (o.hairStyle === 'pony') { p(7, 6, 2, 3, o.hair); p(7, 5, 2, 1, o.accent); }
-        if (o.hairStyle === 'bob') p(4, 6, 8, 1, o.hair);
-      }
-    } else { // left (right는 뒤집어서 만든다)
-      const a = f === 1 ? -1 : f === 2 ? 1 : 0;
-      p(6 + a, 11, 2, 3, o.pants); p(8 - a, 11, 2, 3, o.pants);
-      p(5 + a, 13, 3, 1, shoe); p(7 - a, 13, 3, 1, shoe);
-      p(5, 7, 6, 5, o.shirt); p(10, 7, 1, 5, o.shirt2);
-      if (o.bag) p(10, 8, 2, 4, o.bag);
-      if (o.zombie) { p(2, 8, 4, 2, o.shirt2); p(1, 8, 2, 2, o.skin); }
-      else { p(7 - a, 8, 2, 3, o.shirt2); p(7 - a, 11, 2, 1, o.skin); }
-      if (o.tie) p(5, 8, 1, 3, o.accent);
-      p(5, 1, 6, 3, o.hair); p(5, 3, 4, 4, o.skin); p(9, 3, 2, 4, o.hair); p(4, 5, 1, 1, o.skin);
-      if (o.hairStyle === 'pony') { p(11, 3, 2, 4, o.hair); p(11, 3, 1, 1, o.accent); }
-      if (o.hairStyle === 'bob') p(9, 3, 2, 5, o.hair);
-      p(6, 5, 1, 1, eye);
-    }
-  }
-  P.makeChar = function (o) {
-    const out = {};
-    ['down', 'up', 'left'].forEach(d => {
-      out[d] = [0, 1, 2].map(f => { const [c, x] = mk(16, 16); drawHuman(x, o, d, f); return c; });
-    });
-    out.right = out.left.map(src => { const [c, x] = mk(16, 16); x.translate(16, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return c; });
-    return out;
-  };
+  /* 인물은 js/engine/chars.js (32×32) */
 
   /* ───────── 타일 ───────── */
   const BUILD = 'HBSCMAGYNJIWV';
@@ -208,19 +157,26 @@
       const ch = g[gy][gx];
       if (!BUILD.includes(ch) && !WALK_BASE[ch] && !DOORS.includes(ch)) { x.save(); x.translate(gx * T, gy * T); object(x, g, ch, gx, gy); x.restore(); }
     }
-    return c;
+    const k = P.T / T, [big, bx] = mk(W * P.T, H * P.T);
+    bx.drawImage(c, 0, 0, W * P.T, H * P.T);
+    return big;
   };
 
   // 문 (상태에 따라 열림/닫힘)
   P.drawDoor = function (x, ch, open, sx, sy) {
-    const p = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(sx + a, sy + b, w, h); };
+    x.save(); x.translate(sx, sy); x.scale(P.T / T, P.T / T);
+    drawDoor16(x, ch, open);
+    x.restore();
+  };
+  function drawDoor16(x, ch, open) {
+    const p = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
     if (ch === 'R') { if (open) { p(0, 0, T, T, '#4a433c'); p(0, 0, 2, T, '#6b737a'); } else { p(0, 0, T, T, '#6b737a'); p(1, 1, 14, 14, '#7c858c'); p(11, 7, 2, 2, '#d8d2b0'); p(0, 15, T, 1, '#3a3f44'); } }
     if (ch === 'D') { if (open) { p(0, 0, T, T, '#7c828b'); p(0, 0, 2, T, '#9ab3c2'); } else { p(0, 0, T, T, '#3e5566'); p(2, 1, 12, 14, '#7fa6b8'); p(4, 3, 2, 8, '#c9e2ec'); p(12, 7, 1, 3, '#d9d9d9'); } }
     if (ch === 'Q') { if (open) { p(0, 0, T, T, '#3a2f26'); p(0, 0, 3, T, '#7a5a3c'); } else { p(0, 0, T, T, '#6b4a30'); p(1, 1, 14, 14, '#7a5a3c'); p(3, 3, 10, 4, '#6b4a30'); p(3, 9, 10, 4, '#6b4a30'); p(12, 7, 2, 2, '#d8c27a'); } }
     if (ch === 'P') { if (open) { p(0, 0, T, T, '#2a2420'); p(1, 12, 6, 2, '#7a5b3a'); p(9, 2, 5, 2, '#7a5b3a'); } else { p(0, 0, T, T, '#2a2420'); p(0, 2, T, 3, '#8a6a42'); p(0, 7, T, 3, '#7a5b3a'); p(0, 12, T, 3, '#8a6a42'); p(3, 3, 1, 1, '#c9ced4'); p(12, 8, 1, 1, '#c9ced4'); p(5, 13, 1, 1, '#c9ced4'); } }
     if (ch === 'K') { if (!open) { p(1, 4, 14, 9, '#e8e2d0'); for (let i = 1; i < 15; i += 4) p(i, 4, 2, 9, '#d9473b'); p(1, 13, 2, 3, '#55595e'); p(13, 13, 2, 3, '#55595e'); } }
     if (ch === 'Z') { if (open) { p(0, 0, T, T, '#121315'); p(0, 0, T, 3, '#8a8f94'); } else { p(0, 0, T, T, '#8a8f94'); for (let i = 1; i < 16; i += 3) p(0, i, T, 1, '#6b7075'); p(0, 14, T, 2, '#55595e'); } }
-  };
+  }
 
   /* ───────── 사진 (갤러리) ───────── */
   P.photoInfo = {
