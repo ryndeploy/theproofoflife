@@ -58,6 +58,10 @@
     navback: svg('<path d="M15 5l-7 7 7 7"/>'),
     keypad: svg('<circle cx="6" cy="5" r="1.4"/><circle cx="12" cy="5" r="1.4"/><circle cx="18" cy="5" r="1.4"/><circle cx="6" cy="11" r="1.4"/><circle cx="12" cy="11" r="1.4"/><circle cx="18" cy="11" r="1.4"/><circle cx="6" cy="17" r="1.4"/><circle cx="12" cy="17" r="1.4"/><circle cx="18" cy="17" r="1.4"/><circle cx="12" cy="22" r="1.4"/>', 1)
   };
+  // 도란톡 (가상의 메신저): 말풍선 두 개
+  I.doran = svg('<path d="M9.5 4C5.4 4 2 6.7 2 10c0 1.9 1.1 3.6 2.9 4.7L4.2 18l3.4-1.9c.6.1 1.2.2 1.9.2 4.1 0 7.5-2.7 7.5-6.1S13.6 4 9.5 4z"/><path d="M18.6 9.6c.1.4.1.7.1 1.1 0 3.9-3.7 7-8.4 7.4 1.3 1.2 3.2 1.9 5.3 1.9.6 0 1.1-.1 1.6-.2l3 1.6-.6-2.8C21.1 17.6 22 16.2 22 14.6c0-2-1.4-3.8-3.4-5z" opacity=".75"/>', 1);
+  I.pin = svg('<path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/>');
+  I.megaphone = svg('<path d="M3 10v4h3l7 4V6L6 10z"/><path d="M16 9a4 4 0 0 1 0 6"/>');
   PH.icon = I;
 
   const APPS = {
@@ -75,11 +79,15 @@
     care: { label: '디바이스 케어', bg: '#1aa37a', title: '디바이스 케어' },
     calls: { label: '전화', bg: '#21a663', title: '전화' },
     messages: { label: '메시지', bg: '#3e7bfa', title: '메시지' },
+    doran: { label: '도란톡', bg: '#1fb39b', title: '도란톡' },
     camera: { label: '카메라', bg: '#e0473f', title: '카메라' },
     settings: { label: '설정', bg: '#6c7686', title: '설정' }
   };
   const GRID = ['clock', 'map', 'notes', 'gallery', 'contacts', 'community', 'news', 'files', 'wallet', 'folder', 'store', 'care'];
-  const DOCK = ['calls', 'messages', 'camera', 'settings'];
+  const DOCK = ['calls', 'messages', 'doran', 'camera', 'settings'];
+  // 메신저(도란톡)로 오가는 대화방인지: 챕터 데이터의 messenger 목록
+  const isDoran = th => { const ch = P.chapters[(S() || {}).chapter || 1]; return !!(ch && ch.messenger && ch.messenger.includes(th)); };
+  PH.isDoran = isDoran;
 
   // 저장된 일반 연락처 (전화는 걸리지 않는다)
   const EXTRA = {
@@ -100,6 +108,13 @@
     if (e) return `<span class="avatar ${cls || ''}" style="background:${e.color}">${esc(e.name.replace(/[^가-힣A-Za-z]/g, '').slice(0, 1))}</span>`;
     if (w.unknown || !w.initials) return `<span class="avatar unk ${cls || ''}">${I.person}</span>`;
     return `<span class="avatar ${cls || ''}" style="background:${w.color}">${esc(w.initials)}</span>`;
+  };
+  // 도란톡 단체방 프로필: 대화에 나온 사람 네 명을 2×2로
+  const groupAvatar = (t, cls) => {
+    if (!P.GROUPS[t]) return avatar(t, 'sq ' + (cls || ''));
+    const who = [];
+    (S().threads[t] || []).forEach(m => { if (m.from && m.from !== 'me' && !who.includes(m.from) && P.characters[m.from]) who.push(m.from); });
+    return `<span class="gav ${cls || ''}">${who.slice(0, 4).map(w => `<i style="background:${P.characters[w].color}">${esc(P.characters[w].initials.slice(0, 1))}</i>`).join('')}</span>`;
   };
   // "22:41" → "오후 10:41"
   PH.ampm = function (t) {
@@ -157,7 +172,7 @@
     if (sheetOpen) { sheetOpen = null; P.$('sheet').classList.remove('on'); return; }
     const c = PH.cur;
     if (!c) return;
-    if (c.app === 'thread') PH.open('messages');
+    if (c.app === 'thread') PH.open(isDoran(c.arg) ? 'doran' : 'messages');
     else if (c.app === 'contact') PH.open(c.from || 'contacts');
     else if (c.app === 'photo') PH.open('gallery');
     else if (c.app === 'post') { comTab = 'board'; PH.open('community'); }
@@ -179,9 +194,10 @@
     let b = box.querySelector(`[data-key="${CSS.escape(n.key)}"]`);
     if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'banner'; b.dataset.key = n.key; box.prepend(b); }
     else box.prepend(b);
-    const app = APPS[n.app === 'thread' ? 'messages' : n.app] || APPS.messages;
+    const tApp = n.app === 'thread' ? (isDoran(n.arg) ? 'doran' : 'messages') : n.app;
+    const app = APPS[tApp] || APPS.messages;
     const more = rec.count > 1 ? `<em>메시지 ${rec.count}개</em>` : '';
-    b.innerHTML = `<div class="bhead"><span class="bico" style="background:${app.bg}">${I[n.app === 'thread' ? 'messages' : (n.icon || n.app)] || I.messages}</span>${esc(app.label)} · 지금${more}</div><div class="bbody">${n.from ? avatar(n.from, 'sm') : ''}<div><b>${esc(n.title)}</b><span>${esc(P.fmt(n.text))}</span></div></div>`;
+    b.innerHTML = `<div class="bhead"><span class="bico" style="background:${app.bg}">${I[n.app === 'thread' ? tApp : (n.icon || n.app)] || I.messages}</span>${esc(app.label)} · 지금${more}</div><div class="bbody">${n.from ? avatar(n.from, 'sm') : ''}<div><b>${esc(n.title)}</b><span>${esc(P.fmt(n.text))}</span></div></div>`;
     b.onclick = () => { b.remove(); if (n.app === 'thread') PH.open('thread', n.arg); else PH.open(n.app, n.arg); };
     b.classList.remove('out'); void b.offsetWidth; b.classList.add('in');
     clearTimeout(b._t); b._t = setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 260); }, 5200);
@@ -194,17 +210,18 @@
 
   PH.badges = function () {
     const s = S(); if (!s) return;
-    const msgs = Object.keys(s.unread).reduce((a, k) => a + (s.blocked[k] ? 0 : s.unread[k]), 0);
+    const msgs = Object.keys(s.unread).reduce((a, k) => a + (s.blocked[k] || isDoran(k) ? 0 : s.unread[k]), 0);
+    const doran = Object.keys(s.unread).reduce((a, k) => a + (isDoran(k) ? s.unread[k] : 0), 0);
     const missed = s.calls.filter(c => c.type === 'missed' && !c.seen).length;
     const posts = s.posts.filter(id => !s.postsRead[id]).length;
     const news = s.news.length - s.newsRead;
-    const map = { messages: msgs, calls: missed, community: posts, news: Math.max(0, news) };
+    const map = { messages: msgs, doran, calls: missed, community: posts, news: Math.max(0, news) };
     document.querySelectorAll('[data-badge]').forEach(e => {
       const n = map[e.dataset.badge] || 0;
       e.textContent = n > 99 ? '99+' : n; e.classList.toggle('on', n > 0);
     });
     const aodN = P.$('aodNotes');
-    if (aodN) aodN.innerHTML = (msgs ? `<span>${I.messages}${msgs}</span>` : '') + (missed ? `<span>${I.calls}${missed}</span>` : '');
+    if (aodN) aodN.innerHTML = (msgs ? `<span>${I.messages}${msgs}</span>` : '') + (doran ? `<span>${I.doran}${doran}</span>` : '') + (missed ? `<span>${I.calls}${missed}</span>` : '');
   };
 
   PH.refresh = function () { PH.badges(); PH.renderCall(); if (PH.cur && S().phone.screen) PH.render(false); if (qOpen) renderPanel(); PH.status(); };
@@ -376,7 +393,8 @@
     if (!c) return;
     o = o || {};
     const s = S(), g = P.map.grid, k = o.k || 4;
-    c.width = P.map.W * k; c.height = P.map.H * k;
+    const MH = P.map.outH || P.map.H; // 지도는 바깥만 (7층은 그리지 않는다)
+    c.width = P.map.W * k; c.height = MH * k;
     const x = c.getContext('2d');
     const paper = o.paper;
     const col = ch => {
@@ -385,11 +403,11 @@
       if (ch === '"' || ch === 'T') return paper ? '#cfd9b4' : '#2f4a35';
       return paper ? '#e8ddc0' : '#44484f';
     };
-    g.forEach((row, y) => row.forEach((ch, i) => { x.fillStyle = col(ch); x.fillRect(i * k, y * k, k, k); }));
+    g.forEach((row, y) => { if (y < MH) row.forEach((ch, i) => { x.fillStyle = col(ch); x.fillRect(i * k, y * k, k, k); }); });
     if (s.flags.road_closed) { x.fillStyle = '#ff4d4d'; [[20, 40, 7, 1], [45, 42, 1, 6]].forEach(([a, b, w, h]) => x.fillRect(a * k, b * k, w * k, h * k)); }
     if (o.gps) {
       x.fillStyle = 'rgba(8,10,14,.55)';
-      for (let y = 0; y < P.map.H; y += 2) for (let i = 0; i < P.map.W; i += 2) if (!s.visited[(i / 2) + ',' + (y / 2)]) x.fillRect(i * k, y * k, 2 * k, 2 * k);
+      for (let y = 0; y < MH; y += 2) for (let i = 0; i < P.map.W; i += 2) if (!s.visited[(i / 2) + ',' + (y / 2)]) x.fillRect(i * k, y * k, 2 * k, 2 * k);
     }
     const pin = (px, py, color, label) => {
       x.fillStyle = '#0008'; x.beginPath(); x.arc(px * k, py * k + 1, k * 1.9, 0, 7); x.fill();
@@ -399,9 +417,10 @@
     };
     PH.pins().forEach(p => pin(p.x, p.y, p.color, p.name));
     if (o.gps) {
-      x.fillStyle = '#3e7bfa55'; x.beginPath(); x.arc(s.px * k, s.py * k, k * 3.4, 0, 7); x.fill();
-      x.fillStyle = '#fff'; x.beginPath(); x.arc(s.px * k, s.py * k, k * 1.5, 0, 7); x.fill();
-      x.fillStyle = '#3e7bfa'; x.beginPath(); x.arc(s.px * k, s.py * k, k * 1.05, 0, 7); x.fill();
+      const mp = P.mapPos(s.px, s.py);
+      x.fillStyle = '#3e7bfa55'; x.beginPath(); x.arc(mp.x * k, mp.y * k, k * 3.4, 0, 7); x.fill();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(mp.x * k, mp.y * k, k * 1.5, 0, 7); x.fill();
+      x.fillStyle = '#3e7bfa'; x.beginPath(); x.arc(mp.x * k, mp.y * k, k * 1.05, 0, 7); x.fill();
     }
   };
   PH.pins = function () {
@@ -458,7 +477,7 @@
     },
     messages() {
       const s = S();
-      const order = Object.keys(s.threads).filter(t => !s.blocked[t] && s.threads[t].some(m => m.text || m.sys));
+      const order = Object.keys(s.threads).filter(t => !s.blocked[t] && !isDoran(t) && s.threads[t].some(m => m.text || m.sys));
       const lastIdx = t => Math.max(0, ...s.threads[t].map(m => m._o || 0));
       order.sort((a, b) => lastIdx(b) - lastIdx(a));
       const total = order.reduce((a, t) => a + (s.unread[t] || 0), 0);
@@ -474,28 +493,47 @@
         html: (P.surv.online() ? '' : offlineCard()) + `<div class="lcard">${rows || '<p class="hint">대화가 없습니다.</p>'}</div>`
       };
     },
+    doran() {
+      const s = S(), ch = P.chapters[s.chapter], notice = (ch && ch.notice) || {};
+      const order = Object.keys(s.threads).filter(t => isDoran(t) && s.threads[t].some(m => m.text || m.sys));
+      const lastIdx = t => Math.max(0, ...s.threads[t].map(m => m._o || 0));
+      order.sort((a, b) => (notice[b] ? 1 : 0) - (notice[a] ? 1 : 0) || lastIdx(b) - lastIdx(a));
+      const rows = order.map(t => {
+        const list = s.threads[t].filter(m => m.text || m.sys), last = list[list.length - 1];
+        const u = s.unread[t] || 0, n = P.GROUPS[t];
+        return `<button type="button" class="lrow drow ${u ? 'unread' : ''}" data-act="thread" data-arg="${t}">${groupAvatar(t)}<span class="lmain"><b>${esc(P.who(t).name)}${n ? ` <small class="cnt">${n}</small>` : ''}${notice[t] ? `<i class="dpin">${I.pin}</i>` : ''}</b><span>${esc(P.fmt(last.text || last.sys))}</span></span><span class="lside"><small>${esc(PH.ampm(last.time || ''))}</small>${u ? `<i class="ub dub">${u > 300 ? '300+' : u}</i>` : ''}</span></button>`;
+      }).join('');
+      return {
+        cls: 'doranlist',
+        head: `<h2 class="dtitle">채팅</h2><span class="hsp"></span>${searchBtn}<button type="button" class="hbtn" data-act="noop" aria-label="새 채팅">${I.plus}</button>`,
+        html: (P.surv.online() ? '' : offlineCard()) + `<div class="dbanner"><b>${esc(P.COMPANY.app)}</b> · 오늘도 도란도란</div><div class="dlist">${rows || '<p class="hint">대화가 없습니다.</p>'}</div>`,
+        foot: `<nav class="dnav"><button type="button" data-act="noop">${I.person}<span>친구</span></button><button type="button" class="on" data-act="noop">${I.doran}<span>채팅</span></button><button type="button" data-act="noop">${I.group}<span>오픈채팅</span></button><button type="button" data-act="noop">${I.more}<span>더보기</span></button></nav>`
+      };
+    },
     thread(t) {
       const s = S(), list = s.threads[t] || [];
-      const isGroup = t === 'group', w = P.who(t);
+      const isGroup = !!P.GROUPS[t], w = P.who(t), dor = isDoran(t);
       let html = '';
       if (w.unknown) html += `<div class="ocard warnc unk">${I.warn}<div><b>저장되지 않은 번호입니다</b><span>모르는 사람이 보낸 메시지입니다. 링크를 누르거나 개인 정보를 보내지 마세요.</span><div class="obtns"><button type="button" data-act="block" data-arg="${t}">${I.block}수신 차단</button><button type="button" data-act="report" data-arg="${t}">${I.report}메시지 신고</button></div></div></div>`;
       html += list.map(m => {
         if (m.div) return `<div class="divider"><span>${esc(m.div)}</span></div>`;
         if (m.sys) return `<div class="sys">${esc(m.sys)}</div>`;
-        if (m.from === 'me') return `<div class="msg me"><div class="tm">${m.read ? '' : '<b class="rd">1</b>'}${esc(PH.ampm(m.time || ''))}</div><div class="bub">${esc(P.fmt(m.text))}</div></div>`;
+        if (m.from === 'me') return `<div class="msg me"><div class="tm">${m.read ? '' : `<b class="rd">${isGroup ? P.GROUPS[t] - 1 : 1}</b>`}${esc(PH.ampm(m.time || ''))}</div><div class="bub">${esc(P.fmt(m.text))}</div></div>`;
         const who = P.characters[m.from] || P.who(m.from);
-        return `<div class="msg ${m.from === 'alert' ? 'alert' : ''}">${isGroup ? avatar(m.from, 'av') : ''}<div class="col">${isGroup ? `<div class="nm">${esc(who.short || who.name)}</div>` : ''}<div class="bub">${esc(P.fmt(m.text))}</div></div><div class="tm">${esc(PH.ampm(m.time || ''))}</div></div>`;
+        return `<div class="msg ${m.from === 'alert' ? 'alert' : ''}">${isGroup || dor ? avatar(m.from, 'av') : ''}<div class="col">${isGroup ? `<div class="nm">${esc(who.short || who.name)}</div>` : ''}<div class="bub">${esc(P.fmt(m.text))}</div></div><div class="tm">${esc(PH.ampm(m.time || ''))}</div></div>`;
       }).join('');
       const tp = typingFor(t);
       if (tp) html += `<div class="msg typing">${isGroup ? avatar(tp, 'av') : ''}<div class="bub"><i></i><i></i><i></i></div></div>`;
-      const nm = isGroup ? P.characters.group.name : w.name;
+      const nm = w.name;
+      const ch = P.chapters[s.chapter], notice = dor && ch && ch.notice && ch.notice[t];
+      if (notice) html = `<div class="dnotice">${I.megaphone}<span>${esc(notice)}</span>${I.down}</div>` + html;
       const ready = !!(choicesFor(t) || []).length;
       const foot = t === 'alert'
         ? '<div class="noreply">이 번호로는 답장할 수 없습니다.</div>'
         : `<div class="inputbar"><button type="button" class="ib" data-act="noop" aria-label="갤러리">${I.img}</button><button type="button" class="ib" data-act="noop" aria-label="카메라">${I.camera}</button><button type="button" class="ib" data-act="noop" aria-label="더하기">${I.plus}</button><button type="button" class="mfield ${ready ? 'ready' : ''}" data-act="field" data-arg="${t}">메시지 입력</button><button type="button" class="ib mic" data-act="field" data-arg="${t}" aria-label="음성 입력">${I.mic}</button></div>`;
       return {
-        cls: 'thread',
-        head: `<button type="button" class="hbtn" data-act="back" aria-label="뒤로">${I.back}</button>${avatar(t, 'hd')}<div class="tname"><b>${esc(nm)}${isGroup ? ' <small>4</small>' : ''}</b>${w.unknown ? `<small>${esc(w.number)}</small>` : ''}</div><button type="button" class="hbtn" data-act="noop" aria-label="펼치기">${I.down}</button><span class="hsp"></span><button type="button" class="hbtn" data-act="${P.characters[t] && P.characters[t].phone ? 'dialto' : 'noop'}" data-arg="${t}" aria-label="전화">${I.calls}</button>${moreBtn}`,
+        cls: 'thread' + (dor ? ' doran' : ''),
+        head: `<button type="button" class="hbtn" data-act="back" aria-label="뒤로">${I.back}</button>${dor ? groupAvatar(t, 'hd') : avatar(t, 'hd')}<div class="tname"><b>${esc(nm)}${isGroup ? ` <small>${P.GROUPS[t]}</small>` : ''}</b>${w.unknown ? `<small>${esc(w.number)}</small>` : ''}</div><button type="button" class="hbtn" data-act="noop" aria-label="펼치기">${I.down}</button><span class="hsp"></span><button type="button" class="hbtn" data-act="${P.characters[t] && P.characters[t].phone ? 'dialto' : 'noop'}" data-arg="${t}" aria-label="전화">${I.calls}</button>${moreBtn}`,
         html, foot
       };
     },

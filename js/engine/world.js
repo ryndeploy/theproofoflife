@@ -14,12 +14,13 @@
       zombie: P.makeChar(P.zombieSprite),
       zombies: Object.fromEntries(Object.keys(P.zombieKinds).map(k => [k, P.makeChar(P.zombieKinds[k])])),
       seoyun: P.makeChar(P.characters.seoyun.sprite),
-      student: P.makeChar({ skin: '#ecc6a6', hair: '#1d1a1c', shirt: '#e9ecef', shirt2: '#2b3a5c', pants: '#2b3a5c', accent: '#b8323a', hairStyle: 'bob', outfit: 'uniform', skirt: '#2b3a5c', blush: true })
+      cw: Object.fromEntries(Object.keys(P.COWORKERS).map(k => [k, P.makeChar(P.COWORKERS[k].sprite)])),
+      student: P.makeChar({ skin: '#ecc6a6', hair: '#2a2220', shirt: '#2b3350', shirt2: '#e9ecef', pants: '#6b6b70', accent: '#a8323a', hairStyle: 'messy', outfit: 'office', tie: true, bag: '#5a4636' })
     };
     lamps = []; doors = [];
     P.map.grid.forEach((row, y) => row.forEach((c, i) => {
       if (c === 'L') lamps.push({ x: i + 0.5, y: y + 0.3 });
-      if ('RDZQPK'.includes(c)) doors.push({ x: i, y, c });
+      if ('RDZQPK!'.includes(c)) doors.push({ x: i, y, c });
     }));
     W.resize();
     new ResizeObserver(W.resize).observe(P.$('world'));
@@ -48,7 +49,7 @@
   };
   W.solidTile = function (tx, ty) {
     const c = W.tile(tx, ty);
-    if ('RDZQPK'.includes(c)) return !W.doorOpen(c, tx, ty);
+    if ('RDZQPK!'.includes(c)) return !W.doorOpen(c, tx, ty);
     return P.SOLID.has(c);
   };
   W.solidAt = (fx, fy) => W.solidTile(Math.floor(fx), Math.floor(fy));
@@ -85,6 +86,7 @@
     if (W.flash > 0) W.flash -= dt;
     if (W.shoveCd > 0) W.shoveCd -= dt;
     if (W.shoveFx > 0) W.shoveFx -= dt;
+    if (W.fade > 0) W.fade = Math.max(0, W.fade - dt * 1.4);
     updateGrab(dt);
 
     // 수색 진행
@@ -110,6 +112,7 @@
   function people() {
     const s = P.state, out = P.trade.npcs();
     if (s.flags.store_open) out.push({ kind: 'npc', id: 'seoyun', x: 34.5, y: 6.9 });
+    Object.keys(P.COWORKERS).forEach(id => { const p = P.COWORKERS[id].pos(s); if (p) out.push({ kind: 'cw', id, x: p.x, y: p.y, label: P.j(P.COWORKERS[id].name, '과') + ' 대화' }); });
     return out;
   }
   W.findTarget = function () {
@@ -132,11 +135,11 @@
     const pile = s.containers['g:' + tx + ',' + ty];
     if (pile && pile.length) return { kind: 'pile', id: 'g:' + tx + ',' + ty, tx, ty, label: '내려놓은 물건' };
     const c = W.tile(tx, ty);
-    if ('RDZQPK'.includes(c)) {
+    if ('RDZQPK!'.includes(c)) {
       if (W.doorOpen(c, tx, ty)) return null;
-      return { kind: 'tile', c, tx, ty, label: { R: '뒷문', D: '출입문', Z: '셔터', Q: '잠긴 문', P: '판자', K: '통제 구간' }[c] };
+      return { kind: 'tile', c, tx, ty, label: { R: '뒷문', D: '출입문', Z: '셔터', Q: '잠긴 문', P: '판자', K: '통제 구간', '!': '회의실 문' }[c] };
     }
-    if ('XEeU'.includes(c)) return { kind: 'tile', c, tx, ty, label: { X: '바리케이드', E: '지하 계단', e: '엘리베이터', U: '비상계단' }[c] };
+    if ('XEeU<>'.includes(c)) return { kind: 'tile', c, tx, ty, label: { X: '바리케이드', E: '지하 계단', e: '엘리베이터', U: '비상계단', '<': '비상계단 · 1층으로', '>': '위층 계단' }[c] };
     if (c === 'u') { const id = Object.keys(s.bases).find(b => s.bases[b].x === tx && s.bases[b].y === ty); if (id) return { kind: 'base', id, tx, ty, label: '보관함' }; }
     if (c === 'O') return { kind: 'tile', c, tx, ty, label: '콘센트' };
     const cont = P.inv.containerAt(tx, ty);
@@ -161,6 +164,11 @@
     if (t.kind === 'spot') {
       const sp = t.spot;
       if (sp.item && P.inv.give(sp.item, 1) < 1) return;
+      if (sp.items) { // 여러 개: 하나라도 못 들면 남겨 둔다
+        let all = true;
+        sp.items.forEach(([id, n]) => { const got = P.inv.give(id, n); if (id === 'flashlight' && got) s.flashCharge = Math.max(s.flashCharge, 60); if (got < n) all = false; });
+        if (!all) return;
+      }
       s.taken[sp.id] = true;
       W.say(sp.text);
       P.save();
@@ -168,6 +176,7 @@
     }
     if (t.kind === 'pile') { P.ui.openLoot(t.id, '내려놓은 물건'); return; }
     if (t.kind === 'npc') { talkSeoyun(); return; }
+    if (t.kind === 'cw') { P.ui.talk(P.COWORKERS[t.id].talk(s)); return; }
     if (t.kind === 'trader') { P.ui.openTrade(t.id); return; }
     if (t.kind === 'rescue') { P.trade.rescueMeet(t.id); return; }
     if (t.kind === 'base') { P.ui.openBase(t.id); return; }
@@ -187,6 +196,11 @@
     }
     if (c === 'X') { W.say('진열대와 상자로 입구를 막아 놨다. 이쪽으로는 못 들어간다.'); return; }
     if (c === 'D') {
+      if (s.px > t.tx + 0.5) { // 안쪽에서는 버튼으로 연다
+        P.setFlag('company_open', true); P.beep('item');
+        W.say('안쪽 개폐 버튼을 눌렀다. 유리문이 스르륵 열린다. 밤공기와 함께 멀리서 사이렌 소리가 들어온다.');
+        P.save(); return;
+      }
       if (P.inv.has('card')) {
         P.setFlag('company_open', true); P.beep('item');
         W.say('사원증을 찍었다. 삑, 하고 유리문이 열린다.'); P.toast('출입문 열림');
@@ -230,7 +244,30 @@
     if (c === 'E') { W.say('계단 아래는 칠흑같이 어둡다. 아라는 이 아래 매표소에 있다. 이어지는 이야기는 2챕터에서 열린다.'); return; }
     if (c === 'e') { W.say('엘리베이터는 멈춰 있다. 버튼을 눌러도 아무 반응이 없다.'); return; }
     if (c === 'U') { P.story.tryFinish(); return; }
+    if (c === '!') { P.ui.talk(P.bossTalk(s)); return; }
+    if (c === '>') { W.say('위층으로 가는 계단은 방화 셔터가 내려와 있다. 꿈쩍도 하지 않는다.'); return; }
+    if (c === '<') { goDown(); return; }
   };
+
+  /* ── 7층 → 1층: 비상계단 (사원증을 찍어야 계단실 문이 열린다) ── */
+  function goDown() {
+    const s = P.state;
+    if (!P.inv.has('card')) { W.say('계단실 문 옆 카드 리더기. 사원증을 찍어야 열린다. 사원증은 내 자리에 두고 왔다.'); return; }
+    const n = P.CHECKLIST.filter(c => c.ids.some(id => P.inv.has(id))).length;
+    const go = () => {
+      W.fade = 1; W.iframes = 2.5; // 내려오자마자 붙잡히지 않게
+      s.px = 59.4; s.py = 14.5; s.dir = 'left';
+      P.setFlag('left_office', true);
+      const with_ = [s.flags.yoon_with && '하은', s.flags.park_with && '박 대리'].filter(Boolean);
+      W.say('삑. 사원증을 찍고 계단을 일곱 층 내려왔다.' + (with_.length ? ' ' + P.j(with_.length > 1 ? P.j(with_[0], '과') + ' ' + with_[1] : with_[0], '이') + ' 뒤따라 내려온다.' : ''));
+      P.beep('item'); P.save();
+    };
+    if (n < 6) {
+      P.ui.talk({ lines: [`아직 챙길 것이 남았다. (${n}/6)`, '내려가면 다시 7층으로 올라오기 어렵다.'], choices: [{ text: '그래도 내려간다', fn: go }, { text: '조금 더 둘러본다' }] });
+      return;
+    }
+    go();
+  }
 
   /* ── 수색 ── */
   function startSearch(cont) {
@@ -365,21 +402,27 @@
   const npcSpr = {};
   function npcSprite(n) {
     if (n.kind === 'rescue') return P.sprites.student;
-    if (!npcSpr[n.who]) npcSpr[n.who] = P.makeChar({ skin: '#dcb492', hair: '#2a2420', shirt: n.color, shirt2: '#1f262c', pants: '#2c2f36', accent: P.tone(n.color, -0.35), hairStyle: 'short', outfit: 'hoodie', hat: 'beanie', bag: '#3a3a3a' });
+    if (!npcSpr[n.who]) npcSpr[n.who] = P.makeChar({ skin: '#dcb492', hair: '#2a2420', shirt: P.tone('#6a6a6e', (n.color.charCodeAt(2) % 5 - 2) * 0.06), shirt2: '#1f262c', pants: '#2c2d32', accent: '#2a2a2e', hairStyle: 'short', outfit: 'hoodie', hat: 'beanie', bag: '#4a3e34' });
     return npcSpr[n.who];
   }
 
   W.render = function () {
     const s = P.state, z = W.z, vw = W.vw, vh = W.vh;
     const R = v => Math.round(v * z) / z;
-    const cx = R(P.clamp(s.px * T - vw / 2, 0, P.map.W * T - vw));
-    const cy = R(P.clamp(s.py * T - vh / 2, 0, P.map.H * T - vh));
+    // 카메라는 지금 있는 곳(바깥 또는 7층) 안에서만 움직인다. 그곳이 화면보다 좁으면 가운데에 둔다
+    const A = P.areaAt(s.px, s.py);
+    const cam = (p, a0, a1, v) => (a1 - a0) * T <= v ? (a0 + a1) / 2 * T - v / 2 : P.clamp(p * T - v / 2, a0 * T, a1 * T - v);
+    const cx = R(cam(s.px, A.x0, A.x1, vw));
+    const cy = R(cam(s.py, A.y0, A.y1, vh));
     const tm = performance.now() / 1000;
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.imageSmoothingEnabled = false;
     x.fillStyle = '#05080d'; x.fillRect(0, 0, cv.width, cv.height);
     x.setTransform(z, 0, 0, z, 0, 0);
-    x.drawImage(mapCv, cx, cy, vw, vh, 0, 0, vw, vh);
+    { // 지도 그림 밖(음수 좌표 등)은 잘라서 그린다
+      const sx = Math.max(0, cx), sy = Math.max(0, cy), ex = Math.min(mapCv.width, cx + vw), ey = Math.min(mapCv.height, cy + vh);
+      if (ex > sx && ey > sy) x.drawImage(mapCv, sx, sy, ex - sx, ey - sy, sx - cx, sy - cy, ex - sx, ey - sy);
+    }
     const on = (tx, ty) => tx * T - cx > -64 && ty * T - cy > -64 && tx * T - cx < vw + 32 && ty * T - cy < vh + 32;
     // 작은 표시는 예전 16px 단위로 그린다 (q: 16px 단위 좌표 변환)
     const u16 = () => x.setTransform(z * T / 16, 0, 0, z * T / 16, 0, 0), u32 = () => x.setTransform(z, 0, 0, z, 0, 0);
@@ -399,10 +442,18 @@
     // 내려놓은 물건 꾸러미
     P.inv.piles().forEach(k => { const [tx, ty] = k.slice(2).split(',').map(Number); if (!on(tx, ty)) return; const px = tx * 16 - qx, py = ty * 16 - qy; x.fillStyle = '#5b4a36'; x.fillRect(px + 4, py + 7, 8, 7); x.fillStyle = '#7a6448'; x.fillRect(px + 5, py + 6, 6, 2); x.fillStyle = '#2b2219'; x.fillRect(px + 7, py + 5, 2, 2); });
     // 바닥 아이템 반짝임
+    P.spots.forEach(sp => { if (sp.glint && !s.taken[sp.id] && on(sp.x, sp.y)) { const a = 0.5 + Math.sin(tm * 3 + sp.x) * 0.5, gx = sp.x * 16 - qx + 11, gy = sp.y * 16 - qy + 1; x.fillStyle = `rgba(255,244,190,${0.35 + a * 0.65})`; x.fillRect(gx, gy + 1, 3, 1); x.fillRect(gx + 1, gy, 1, 3); } });
     P.spots.forEach(sp => { if (sp.floor && !s.taken[sp.id] && on(sp.x, sp.y)) { const a = 0.5 + Math.sin(tm * 4) * 0.5; x.fillStyle = `rgba(255,240,170,${0.4 + a * 0.6})`; x.fillRect(sp.x * 16 - qx + 5, sp.y * 16 - qy + 7, 6, 4); x.fillStyle = '#2b4f7a'; x.fillRect(sp.x * 16 - qx + 6, sp.y * 16 - qy + 8, 2, 2); } });
     u32();
     // 사람들 (서윤, 거래 상대, 구조 요청자)
     if (s.flags.store_open) x.drawImage(P.sprites.seoyun.down[0], R(34.5 * T - cx - 16), R(6.9 * T - cy - 26));
+    Object.keys(P.COWORKERS).forEach(id => {
+      const p = P.COWORKERS[id].pos(s); if (!p || !on(p.x, p.y)) return;
+      const sp = P.sprites.cw[id], dir = Math.abs(s.px - p.x) > Math.abs(s.py - p.y) ? (s.px > p.x ? 'right' : 'left') : (s.py > p.y ? 'down' : 'up');
+      const near = Math.hypot(s.px - p.x, s.py - p.y) < 4;
+      x.drawImage(id === 'park' && !s.flags.park_healed && !s.flags.left_office ? sp.crouch[near ? dir : 'down'][0] : sp[near ? dir : 'down'][0], R(p.x * T - cx - 16), R(p.y * T - cy - 26));
+      if (!s.flags[id + '_met'] && !s.flags.left_office) { x.fillStyle = '#9be5c9'; x.fillRect(R(p.x * T - cx - 2), R(p.y * T - cy - 36 + Math.sin(tm * 4) * 2), 5, 5); }
+    });
     P.trade.npcs().forEach(n => {
       if (!on(n.x, n.y)) return;
       const sp = npcSprite(n), dir = Math.abs(s.px - n.x) > Math.abs(s.py - n.y) ? (s.px > n.x ? 'right' : 'left') : (s.py > n.y ? 'down' : 'up');
@@ -437,6 +488,7 @@
     lamps.forEach((l, i) => hole(l.x, l.y + 0.5, 3.1, (i % 5 === 2 && Math.sin(tm * 9 + i) > 0.6) ? 0.35 : 0.8));
     hole(35, 10, 4.5, 0.55); hole(53.5, 9, 6, 0.45); hole(60.5, 14.5, 1.6, 0.7); hole(84, 13, 5, 0.42); hole(84, 54, 6, 0.4); hole(90, 59, 2.2, 0.5);
     if (s.flags.store_open) hole(35, 6.5, 2.4, 0.6);
+    (P.LIGHTS || []).forEach((l, i) => hole(l.x, l.y, l.r, l.flicker && Math.sin(tm * (5 + l.flicker * 2) + i) > 0.75 ? l.a * 0.3 : l.a));
     x.imageSmoothingEnabled = true;
     x.drawImage(lightCv, 0, 0);
     // 가로등의 따뜻한 빛
@@ -464,7 +516,7 @@
       x.fillStyle = '#0b1018'; x.fillRect(hx - 13, hy - 2, 26, 6);
       x.fillStyle = '#9be5c9'; x.fillRect(hx - 12, hy - 1, 24 * p, 4);
     } else if (W.hint && !P.paused && !P.ui.panelOpen()) {
-      const label = W.hint.label || ({ npc: '서윤과 대화', trader: '거래하기', rescue: '말 걸기' }[W.hint.kind]) || '조사';
+      const label = W.hint.label || ({ npc: '서윤과 대화', trader: '거래하기', rescue: '말 걸기' }[W.hint.kind]) || (W.hint.kind === 'spot' ? '챙기기' : '조사');
       x.font = '8px "Galmuri9", "Galmuri11", monospace';
       const tw = Math.ceil(x.measureText(label).width) + 16, bx = Math.round(hx - tw / 2);
       x.fillStyle = 'rgba(8,12,18,.88)'; x.fillRect(bx, hy - 7, tw, 12);
@@ -475,6 +527,7 @@
     u32();
     // 피격, 위험, 감염
     if (W.flash > 0) { x.fillStyle = `rgba(200,30,30,${W.flash})`; x.fillRect(0, 0, vw, vh); }
+    if (W.fade > 0) { x.fillStyle = `rgba(0,0,0,${Math.min(1, W.fade)})`; x.fillRect(0, 0, vw, vh); }
     const danger = Math.max(s.threat > 0.5 ? (s.threat - 0.5) * 0.7 : 0, s.infection >= 60 ? (s.infection - 60) / 120 : 0, s.hp < 25 ? (25 - s.hp) / 60 : 0);
     if (danger > 0) { const g = x.createRadialGradient(vw / 2, vh / 2, vh * 0.3, vw / 2, vh / 2, vh * 0.8); g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(120,0,0,${danger})`); x.fillStyle = g; x.fillRect(0, 0, vw, vh); }
     x.setTransform(1, 0, 0, 1, 0, 0);

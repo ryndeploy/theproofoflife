@@ -12,18 +12,18 @@
     return {
       v: 2, name, savedAt: 0,
       chapter: 1, chapterDone: false,
-      px: P.map.start.x, py: P.map.start.y, dir: 'down',
+      px: P.map.start.x, py: P.map.start.y, dir: (ch.start && ch.start.dir) || 'down',
       hp: 80, stamina: 100,
       hunger: 25, thirst: 30, bleeding: false, infection: 0, abxUntil: 0,
       battery: 100, light: false, flashOn: false, flashCharge: 0, usage: {},
       phone: { screen: true, wifi: false, data: true, airplane: false, bright: 0.7, charging: 0, outlet: false, autoOff: true },
-      minutes: 22 * 60 + 38, elapsed: 0,
+      minutes: (ch.start && ch.start.minutes) || 22 * 60 + 38, elapsed: 0,
       inv: [{ id: 'polaroid', n: 1 }], taken: {}, containers: {},
       bases: { store: { name: '편의점 창고', safety: 80, items: [], x: 39, y: 6 }, house: { name: '골목 주택', safety: 55, items: [], x: 15, y: 9 }, apt: { name: '아파트 101호', safety: 60, items: [], x: 53, y: 56 }, police: { name: '경찰서 무기고', safety: 85, items: [], x: 89, y: 15 }, hospital: { name: '병원 응급실', safety: 50, items: [], x: 90, y: 59 } },
       base: null, baseBoostAt: -999,
-      flags: {}, flagT: {}, firedEvents: {},
+      flags: Object.assign({}, ch.start && ch.start.flags), flagT: {}, firedEvents: {},
       rel, alive: { sion: true, seoyun: true, ara: true },
-      risk: 20, threat: 0, zone: '골목',
+      risk: 20, threat: 0, zone: P.zoneAt(P.map.start.x, P.map.start.y),
       threads, unread: {}, pending: {}, pendingT: {}, readT: {}, queue: [],
       incoming: null, call: null,
       calls: [
@@ -47,7 +47,7 @@
     if (!P.state) return false;
     try {
       P.state.savedAt = Date.now();
-      if (P.zombies) P.state.zombies = P.zombies.map(z => ({ x: z.x, y: z.y, hx: z.hx, hy: z.hy, r: z.r }));
+      if (P.zombies) P.state.zombies = P.zombies.map(z => ({ x: z.x, y: z.y, hx: z.hx, hy: z.hy, r: z.r, kind: z.kind }));
       localStorage.setItem(KEY, JSON.stringify(P.state));
       return true;
     } catch (e) { return false; }

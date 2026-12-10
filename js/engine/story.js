@@ -13,6 +13,7 @@
     const s = P.state;
     let t = s.elapsed + (delay || 0);
     actions.forEach(a => {
+      if (typeof a.text === 'function') a = Object.assign({}, a, { text: a.text(s) }); // 상황에 따라 바뀌는 대사는 예약할 때 정한다
       const auto = (a.type === 'msg' && a.from !== 'me') || a.type === 'callline' ? typing(a.text) : 0;
       t += a.wait != null ? a.wait + (a.type === 'msg' && a.from !== 'me' ? 400 : 0) : auto;
       const c = Object.assign({}, a); delete c.wait;
@@ -48,7 +49,7 @@
       if (!P.phone.isViewing(thread)) {
         s.unread[thread] = (s.unread[thread] || 0) + 1;
         const who = P.who(thread).name;
-        const sender = thread === 'group' ? (P.characters[m.from] ? P.characters[m.from].short + ': ' : '') : '';
+        const sender = P.GROUPS[thread] ? (P.characters[m.from] ? P.characters[m.from].short + ': ' : '') : '';
         P.phone.notify({ key: 'm:' + thread, app: 'thread', arg: thread, title: who, text: sender + m.text, from: thread });
       } else s.readT[thread] = s.elapsed;
       P.beep('msg');
@@ -205,15 +206,6 @@
     P.save();
   };
 
-  // 현재 목표 (메모 앱 상단)
-  S.goal = function () {
-    const f = P.state.flags, has = id => P.inv.has(id);
-    if (P.state.chapterDone) return '1챕터 완료. 2챕터 「출입 기록」을 기다리는 중.';
-    if (f.final_started) return '단체방에 마지막 답장을 보낸다.';
-    if (f.call2_done) return has('card') ? '회사 로비 안쪽 비상계단(초록 EXIT)으로 간다.' : '사원증을 찾아 회사 출입문을 연다. 골목 옆길을 다시 살펴보자.';
-    if (f.met_seoyun) return '큰길로 나가 시온의 연락을 기다린다.';
-    if (f.seoyun_known) return '편의점 뒷길로 가서 뒷문에 노크 세 번.';
-    if (f.goal_store) return '큰길을 피해 편의점 뒷길로 간다.';
-    return '휴대폰을 확인한다.';
-  };
+  // 현재 목표 (메모 앱 상단): 챕터 데이터의 goal()
+  S.goal = function () { const ch = S.ch(); return ch.goal ? ch.goal(P.state) : '휴대폰을 확인한다.'; };
 })(window.POL);

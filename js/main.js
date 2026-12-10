@@ -97,10 +97,12 @@
       <p>세상이 끝난 밤, 2년 동안 연락하지 않던 친구에게서 메시지가 왔다.<br>"살아 있으면 답장해."</p>
       <div class="ovbtns"><button type="button" class="main" id="ovCont" ${sv ? '' : 'disabled'}>${sv ? `이어하기 · ${esc(sv.name)} · ${P.clock(sv.minutes)} ${esc(sv.zone || '')}` : '이어하기 · 저장 없음'}</button>
       <button type="button" id="ovNew">새 게임</button>
+      <button type="button" id="ovOpening" class="thin">오프닝 영상 보기</button>
       <div class="pair"><button type="button" id="ovLoad">불러오기</button><button type="button" id="ovExport" ${sv ? '' : 'disabled'}>내보내기</button><button type="button" id="ovSet">설정</button></div></div></div>`);
     $('ovNew').onclick = () => sv ? confirmNew() : nameScreen();
     if (sv) $('ovCont').onclick = () => { P.applyDisplay(); boot(sv, false); };
     $('ovLoad').onclick = loadScreen;
+    $('ovOpening').onclick = () => P.cutscene(titleScreen);
     $('ovSet').onclick = () => settingsScreen(titleScreen);
     if (sv) $('ovExport').onclick = () => exportScreen(sv, titleScreen);
     (sv ? $('ovCont') : $('ovNew')).focus();
@@ -229,7 +231,7 @@
     $('ovNo').onclick = titleScreen;
   }
   function nameScreen() {
-    show(`<div class="ovcard"><div class="ko">PROFILE</div><p>26세, 중소기업 사무직 회사원.<br>오늘도 야근을 마치고 집으로 가던 길이었다.</p>
+    show(`<div class="ovcard"><div class="ko">PROFILE</div><p>26세, ${esc(P.COMPANY.name)} ${esc(P.COMPANY.team)} 사원.<br>오늘도 주간 보고 때문에 7층에 남아 야근 중이었다.</p>
       <form class="nameform" id="nameForm" autocomplete="off"><label for="nameIn" style="font-size:13px">내 이름</label>
       <input id="nameIn" maxlength="6" placeholder="친구들이 부르는 이름" aria-describedby="nameMsg">
       <small id="nameMsg">최대 6자. 모든 인물이 이 이름으로 부른다.</small>
@@ -248,7 +250,7 @@
       if (go.disabled) return;
       const v = inp.value.trim();
       if (!v) { nameRetry(); return; }
-      introScreen(v);
+      P.cutscene(() => introScreen(v)); // 오프닝 영상 → 조작 안내 → 시작
     });
   }
   // 이름을 비워 두고 시작하려 하면: 다시 입력하게 한다
@@ -272,12 +274,13 @@
     P.state = state;
     if (!fresh && state.hp <= 0) state.hp = 40;
     P.Z.init(fresh ? null : state.zombies);
-    P.W.grab = null; P.W.crouch = false; P.W.shoveCd = 0; P.W.iframes = 0;
+    P.W.grab = null; P.W.crouch = false; P.W.shoveCd = 0; P.W.iframes = 0; P.W.fade = fresh ? 1 : 0;
+    if (P.ui.talking()) P.ui.closeTalk();
     P.ui.resetHud(); P.ui.close();
     P.trade.init();
     $('zone').textContent = state.zone;
     P.ui.quick(); P.phone.home(); P.phone.refresh();
-    P.W.say(fresh ? '퇴근길 골목. 휴대폰이 요란하게 울린다.' : '이어서 진행한다. 지금 할 일: ' + P.story.goal());
+    P.W.say(fresh ? (P.chapters[1].startSay || '휴대폰이 요란하게 울린다.') : '이어서 진행한다. 지금 할 일: ' + P.story.goal());
     hide();
     P.save();
     P.beep('msg');

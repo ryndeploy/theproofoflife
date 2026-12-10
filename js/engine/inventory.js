@@ -65,7 +65,7 @@
       if (m.marker) P.trade.mark(m.marker);
       P.W.say('쪽지를 펼쳤다. ' + m.text);
     } else {
-      const need = (u.hunger && s.hunger > 4) || (u.thirst && s.thirst > 4 && u.thirst < 0) || (u.hp && s.hp < 100) || (u.bleed === false && s.bleeding) || (u.infection && s.infection > 0) || u.abx;
+      const need = (u.hunger && s.hunger > 4) || (u.thirst && s.thirst > 4 && u.thirst < 0) || (u.hp && s.hp < 100) || (u.bleed === false && s.bleeding) || (u.infection && s.infection > 0) || u.abx || (u.stamina && s.stamina < 90);
       if (!need) { P.W.say(u.hunger ? '지금은 배가 고프지 않다.' : u.thirst ? '지금은 목마르지 않다.' : '지금은 쓸 필요가 없다.'); return false; }
       if (u.hunger) s.hunger = P.clamp(s.hunger + u.hunger, 0, 100);
       if (u.thirst) s.thirst = P.clamp(s.thirst + u.thirst, 0, 100);
@@ -73,6 +73,7 @@
       if (u.bleed === false) s.bleeding = false;
       if (u.infection) s.infection = P.clamp(s.infection + u.infection, 0, 100);
       if (u.abx) s.abxUntil = s.minutes + u.abx;
+      if (u.stamina) s.stamina = P.clamp(s.stamina + u.stamina, 0, 100);
       P.W.say(P.j(d.name, '을') + ' 썼다. ' + d.desc);
     }
     I.remove(id, 1);

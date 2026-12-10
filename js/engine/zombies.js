@@ -4,8 +4,8 @@
   const SPEED = { wander: 0.75, chase: 2.45, back: 1.1 };
 
   Z.init = function (saved) {
-    const src = saved && saved.length ? saved : P.zombieSpawns.map(s => ({ x: s.x, y: s.y, hx: s.x, hy: s.y, r: s.r }));
-    P.zombies = src.map((s, i) => ({ x: s.x, y: s.y, hx: s.hx, hy: s.hy, r: s.r, state: 'wander', tx: s.x, ty: s.y, wait: Math.random() * 2, lost: 0, dir: 'down', anim: i * 0.37, groan: Math.random() * 6 }));
+    const src = saved && saved.length ? saved : P.zombieSpawns.map(s => ({ x: s.x, y: s.y, hx: s.x, hy: s.y, r: s.r, kind: s.kind }));
+    P.zombies = src.map((s, i) => ({ x: s.x, y: s.y, hx: s.hx, hy: s.hy, r: s.r, kind: s.kind, state: 'wander', tx: s.x, ty: s.y, wait: Math.random() * 2, lost: 0, dir: 'down', anim: i * 0.37, groan: Math.random() * 6 }));
   };
 
   // 두 점 사이에 벽이 없는지 (시야)
@@ -102,6 +102,7 @@
     let n = 0;
     P.zombies.forEach(z => {
       if (z.state === 'chase') return;
+      if (P.areaAt(z.x, z.y) !== P.areaAt(x, y)) return; // 7층과 바깥은 소리가 닿지 않는다
       if (Math.hypot(z.x - x, z.y - y) <= r) { z.state = 'alert'; z.ax = x + (Math.random() - 0.5); z.ay = y + (Math.random() - 0.5); z.alertT = 8; n++; }
     });
     return n;
@@ -112,7 +113,7 @@
     const zn = P.zoneAt(x, y);
     if (zn.indexOf('경찰') >= 0) return 'police';
     if (zn === '병원' || zn === '약국') return 'patient';
-    if (zn.indexOf('회사') >= 0 || zn === '편의점 거리') return i % 3 ? 'office' : 'casual';
+    if (zn.indexOf('회사') >= 0 || zn.indexOf('7층') >= 0 || zn === '편의점 거리') return i % 3 ? 'office' : 'casual';
     return i % 2 ? 'casual' : 'office';
   };
 

@@ -42,10 +42,10 @@
       const store = panel.id === 'store' && s.flags.met_seoyun && s.alive.seoyun;
       const raid = b.raided ? `<div class="pwarn">누군가 다녀갔다. ${esc(P.j(b.raided.map(P.trade.nm).join(', '), '이'))} 사라졌다.</div>` : '';
       if (b.raided) b.raided = null;
-      const canBoost = P.inv.has('hammer') && s.minutes - s.baseBoostAt > 10;
+      const canBoost = (P.inv.has('hammer') || P.inv.has('tape')) && s.minutes - s.baseBoostAt > 10;
       html = `<div class="phead"><b>${esc(b.name)} 보관함</b>${isBase ? '<span class="tag mint">내 거점</span>' : ''}<button type="button" data-ui="close" aria-label="닫기">✕</button></div>
         <div class="safety"><span>안전도 ${Math.round(b.safety)}</span><i><b style="width:${b.safety}%;background:${b.safety < 40 ? '#ff6b5e' : b.safety < 65 ? '#f0c36b' : '#5fd39a'}"></b></i><small>${b.safety < 40 ? '위험 · 자리를 비우면 약탈당할 수 있다' : '물건을 두고 자리를 비우면 조금씩 떨어진다'}</small></div>${raid}
-        <div class="pact">${isBase ? '<button type="button" data-ui="unbase">거점 포기</button>' : '<button type="button" class="pri" data-ui="setbase">거점으로 지정</button>'}<button type="button" data-ui="boost" ${canBoost ? '' : 'disabled'}>${P.inv.has('hammer') ? '망치로 보강 (+20)' : '보강하려면 망치 필요'}</button></div>
+        <div class="pact">${isBase ? '<button type="button" data-ui="unbase">거점 포기</button>' : '<button type="button" class="pri" data-ui="setbase">거점으로 지정</button>'}<button type="button" data-ui="boost" ${canBoost ? '' : 'disabled'}>${P.inv.has('hammer') ? '망치로 보강 (+20)' : P.inv.has('tape') ? '테이프로 보강 (+12)' : '보강하려면 망치나 테이프 필요'}</button></div>
         <div class="pcols"><div><h5>보관함</h5><div class="plist">${b.items.length ? b.items.map(e => itemRow(e, `<button type="button" data-ui="btake" data-arg="${e.id}">꺼내기</button>`)).join('') : '<p class="pempty">비어 있다.</p>'}</div></div>
         <div><h5>내 소지품</h5>${wbar()}<div class="plist">${s.inv.filter(e => !P.items[e.id].key).map(e => itemRow(e, `<button type="button" data-ui="bput" data-arg="${e.id}">넣기</button>${store ? `<button type="button" data-ui="share" data-arg="${e.id}">서윤에게</button>` : ''}`)).join('') || '<p class="pempty">넣을 물건이 없다.</p>'}</div></div></div>`;
     } else if (panel.type === 'trade') {
@@ -110,11 +110,17 @@
       case 'setbase': s.base = panel.id; P.toast('거점 지정 · ' + s.bases[panel.id].name); break;
       case 'unbase': s.base = null; P.toast('거점을 포기했다'); break;
       case 'boost': {
-        if (!P.inv.has('hammer')) break;
         const bb = s.bases[panel.id];
-        bb.safety = Math.min(100, bb.safety + 20); s.baseBoostAt = s.minutes;
-        P.Z.noise(s.px, s.py, 6); P.beep('hit');
-        P.W.say('남은 판자와 못으로 입구를 덧댔다. 망치 소리가 울린다.');
+        if (P.inv.has('hammer')) {
+          bb.safety = Math.min(100, bb.safety + 20); s.baseBoostAt = s.minutes;
+          P.Z.noise(s.px, s.py, 6); P.beep('hit');
+          P.W.say('남은 판자와 못으로 입구를 덧댔다. 망치 소리가 울린다.');
+        } else if (P.inv.has('tape')) {
+          P.inv.remove('tape', 1);
+          bb.safety = Math.min(100, bb.safety + 12); s.baseBoostAt = s.minutes;
+          P.Z.noise(s.px, s.py, 2);
+          P.W.say('박스테이프로 문틈과 손잡이를 칭칭 감았다. 소리는 거의 나지 않았다.');
+        }
         break;
       }
       case 'tswap': case 'tcheck': case 'tcancel': {
@@ -125,6 +131,50 @@
     }
     P.save(); render(); U.quick();
   });
+
+  /* ── 대화 상자: 동료, 회의실 문 너머, 확인 질문 ──
+     spec: { lines:[], choices:[{ text, if(s), take:[id,n], give:[id,n], flags, note, reply:[], fn }], first:{flag:값} }
+     열려 있는 동안 게임은 멈춘다. 숫자 키로 고르고, 선택지가 없으면 E·Space·Esc로 닫는다. */
+  let talkSpec = null;
+  U.talking = () => !!talkSpec;
+  U.talk = function (spec) {
+    if (!spec || !P.state) return;
+    const s = P.state;
+    if (spec.first) Object.keys(spec.first).forEach(k => { if (!s.flags[k]) P.setFlag(k, spec.first[k]); });
+    talkSpec = spec; P.paused = true; P.W.keys = {};
+    const ch = (spec.choices || []).filter(c => !c.if || c.if(s));
+    spec._ch = ch;
+    const el = $('talk');
+    el.innerHTML = `<div class="tlines">${spec.lines.map(l => `<p>${esc(P.fmt(l))}</p>`).join('')}</div><div class="tchoices">${ch.length
+      ? ch.map((c, i) => `<button type="button" data-tc="${i}"><kbd>${i + 1}</kbd>${esc(P.fmt(c.text))}</button>`).join('')
+      : '<button type="button" data-tc="x"><kbd>E</kbd>닫기</button>'}</div>`;
+    el.classList.add('on');
+  };
+  U.closeTalk = () => closeTalk();
+  function closeTalk() { talkSpec = null; $('talk').classList.remove('on'); $('talk').innerHTML = ''; P.paused = false; }
+  function pickTalk(i) {
+    const sp = talkSpec; if (!sp) return;
+    const c = sp._ch[i];
+    closeTalk();
+    if (!c) return;
+    if (c.take) P.inv.remove(c.take[0], c.take[1]);
+    if (c.give) P.inv.give(c.give[0], c.give[1]);
+    if (c.flags) Object.keys(c.flags).forEach(k => P.setFlag(k, c.flags[k]));
+    if (c.note) P.story.addNote(c.note);
+    if (c.fn) c.fn();
+    if (c.reply) U.talk({ lines: c.reply });
+    U.quick(); P.save();
+  }
+  $('talk').addEventListener('click', e => {
+    const b = e.target.closest('[data-tc]'); if (!b) return;
+    if (b.dataset.tc === 'x') closeTalk(); else pickTalk(+b.dataset.tc);
+  });
+  document.addEventListener('keydown', e => {
+    if (!talkSpec || e.repeat) return;
+    const c = e.code, n = talkSpec._ch.length;
+    if (/^Digit[1-9]$/.test(c) && +c.slice(5) <= n) { e.preventDefault(); e.stopPropagation(); pickTalk(+c.slice(5) - 1); return; }
+    if (c === 'Escape' || (!n && (c === 'KeyE' || c === 'Space' || c === 'Enter'))) { e.preventDefault(); e.stopPropagation(); closeTalk(); }
+  }, true);
 
   /* ── 빠른 사용 칸 ── */
   U.quick = function () {
@@ -165,6 +215,15 @@
     if (P.W.grab) chips.push('<i class="chip red">붙잡힘</i>');
     if (s.phone.outlet) chips.push('<i class="chip mint">충전 중</i>');
     setH('chips', chips.join(''));
+    // 7층을 떠나기 전: 챙길 것
+    const showCL = s.flags.office_start && !s.flags.left_office;
+    let cl = '';
+    if (showCL) {
+      const rows = P.CHECKLIST.map(c => ({ c, ok: c.ids.some(id => P.inv.has(id)) }));
+      cl = `<h6>챙길 것 ${rows.filter(r => r.ok).length}/${rows.length}</h6>` + rows.map(r => `<div class="${r.ok ? 'ok' : ''}"><i>${r.ok ? '✓' : '·'}</i>${esc(r.c.label)}<small>${r.ok ? '' : esc(r.c.hint)}</small></div>`).join('');
+    }
+    setH('checklist', cl);
+    if (hud.cl !== showCL) { hud.cl = showCL; $('checklist').classList.toggle('on', showCL); }
     const net = P.surv.dead() ? '꺼짐' : s.phone.airplane ? '비행기 모드' : P.surv.online() ? (P.surv.wifiOk() ? 'Wi-Fi' : '긴급망') : '끊김';
     if (hud.net !== net) { hud.net = net; const e = $('signal'); e.textContent = net; e.className = net === '긴급망' || net === 'Wi-Fi' ? 'ok' : 'weak'; }
     if (hud.crouch !== P.W.crouch) { hud.crouch = P.W.crouch; $('btnCrouch').classList.toggle('on', hud.crouch); }
