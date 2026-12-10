@@ -8,9 +8,7 @@ LAYOUT: 1920×1080 기준 고정 무대. 창 비율이 달라도 여백 없이 �
 :root{--bg:#05080d;--mint:#9be5c9;--alert:#e5675c;--ink:#eef3f0;--pix:"Galmuri11","Galmuri9",monospace;--ui:"Noto Sans KR",system-ui,sans-serif;--blue:#3e7bfa;--card:#17191d;--card2:#202328;--line:#2a2d33;--sub:#9aa0a8}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg)}
-body{background:radial-gradient(ellipse at 50% 35%,#16223a 0%,#0a1120 45%,#04070c 100%) fixed}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>")}
-.stage{box-shadow:0 0 80px #000a}
+body{background:#000}
 .fsbtn{position:absolute;top:14px;right:14px;z-index:300;width:44px;height:44px;display:grid;place-items:center;border:1px solid #3a4a52;border-radius:10px;background:#0b141bcc;color:#b7c4c9;cursor:pointer}
 .fsbtn:hover,.fsbtn:focus-visible{color:var(--mint);border-color:var(--mint)}
 .fsbtn .fs-out{display:none}.fsbtn.on .fs-in{display:none}.fsbtn.on .fs-out{display:inline}
