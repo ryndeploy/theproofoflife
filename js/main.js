@@ -18,7 +18,7 @@
     st.style.width = BASE_W + 'px';
     st.style.height = BASE_H + 'px';
     st.style.left = Math.round((vw - BASE_W * k) / 2) + 'px';
-    st.style.top = Math.round((vh - BASE_H * k) / 2) + 'px';
+    st.style.top = '0px'; // 위쪽에 붙인다: 화면 위에 여백이 생기지 않게
     st.style.transform = `scale(${k})`;
     $('rotateHint').classList.toggle('on', vh > vw * 1.05);
     if (P.W && P.W.resize) P.W.resize();
