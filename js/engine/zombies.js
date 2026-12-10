@@ -15,22 +15,47 @@
     return true;
   };
 
+  /* 상태: wander(배회) → spot(발견, 멈칫) → chase(추격) → windup(팔 뻗기) → 붙잡기 또는 헛손질
+     stagger(밀려서 비틀), grab(붙잡는 중), alert(소리 난 곳으로), back(제자리로) */
+  const SPOT_T = 0.6, WINDUP_T = 0.45, REACH = 0.95, GRAB_R = 1.05, MISS_CD = 1.0;
+  Z.hunting = z => z.state === 'spot' || z.state === 'chase' || z.state === 'windup' || z.state === 'grab';
+
   Z.update = function (dt) {
-    const s = P.state;
+    const s = P.state, W = P.W;
     let threat = 0, chasing = 0;
     P.zombies.forEach(z => {
       const dx = s.px - z.x, dy = s.py - z.y, d = Math.hypot(dx, dy);
+      if (z.cd > 0) z.cd -= dt;
       const lit = s.light || s.flashOn;
-      const hear = P.W.running ? 7.5 : (lit ? 5.5 : 4.2);
-      if (z.state !== 'chase' && d < hear && Z.los(z.x, z.y, s.px, s.py)) {
-        z.state = 'chase'; z.lost = 0; s.risk = Math.min(100, s.risk + 1);
+      let hear = W.running ? 7.5 : (lit ? 5.5 : 4.2);
+      if (W.crouch) hear *= lit ? 0.62 : 0.5; // 웅크리면 덜 들킨다 (불까지 끄면 더)
+      if (!Z.hunting(z) && z.state !== 'stagger' && d < hear && Z.los(z.x, z.y, s.px, s.py)) {
+        z.state = 'spot'; z.spotT = SPOT_T; z.lost = 0; s.risk = Math.min(100, s.risk + 1);
       }
-      let tx = z.tx, ty = z.ty, sp = SPEED.wander;
-      if (z.state === 'chase') {
+      let tx = z.tx, ty = z.ty, sp = SPEED.wander, move = true;
+      const face = () => { z.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); };
+      if (z.state === 'spot') {
+        move = false; face();
+        z.spotT -= dt; if (z.spotT <= 0) z.state = 'chase';
+      } else if (z.state === 'windup') {
+        move = false; face();
+        z.wT -= dt;
+        if (z.wT <= 0) {
+          if (d < GRAB_R && !W.grab && W.iframes <= 0) W.grabbed(z);
+          else if (d < GRAB_R && W.grab && W.grab.zs.indexOf(z) < 0 && W.grab.zs.length < 2) W.grabbed(z);
+          else { z.state = 'chase'; z.cd = MISS_CD; }
+        }
+      } else if (z.state === 'grab') {
+        move = false; face();
+        if (!W.grab || W.grab.zs.indexOf(z) < 0) { z.state = 'chase'; z.cd = MISS_CD; }
+      } else if (z.state === 'stagger') {
+        move = false; z.stT -= dt; z.anim += dt * 2;
+        if (z.stT <= 0) z.state = d < 9 && Z.los(z.x, z.y, s.px, s.py) ? 'chase' : 'back';
+      } else if (z.state === 'chase') {
         sp = SPEED.chase; tx = s.px; ty = s.py;
         if (d > 11 || !Z.los(z.x, z.y, s.px, s.py)) z.lost += dt; else z.lost = 0;
-        if (z.lost > 3.5) { z.state = 'back'; }
-        chasing++;
+        if (z.lost > 3.5) z.state = 'back';
+        else if (d < REACH && !(z.cd > 0) && W.iframes <= 0) { z.state = 'windup'; z.wT = WINDUP_T; move = false; face(); }
       } else if (z.state === 'alert') {
         // 소리가 난 곳으로 가 본다
         sp = 1.5; tx = z.ax; ty = z.ay;
@@ -48,20 +73,28 @@
           z.wait = 1 + Math.random() * 2.5;
         }
       }
+      if (Z.hunting(z)) chasing++;
       const mx = tx - z.x, my = ty - z.y, md = Math.hypot(mx, my);
-      if (md > 0.05) {
-        const step = Math.min(md, sp * dt);
-        P.W.moveBody(z, mx / md * step, my / md * step, 0.28);
+      if (move && md > 0.05) {
+        // 추격할 때는 플레이어 몸에 겹치지 않게 조금 앞에서 멈춘다
+        const step = Math.min(z.state === 'chase' ? Math.max(0, md - 0.55) : md, sp * dt);
+        if (step > 0) P.W.moveBody(z, mx / md * step, my / md * step, 0.28);
         z.dir = Math.abs(mx) > Math.abs(my) ? (mx > 0 ? 'right' : 'left') : (my > 0 ? 'down' : 'up');
         z.anim += dt * (z.state === 'chase' ? 7 : 3);
       }
-      // 접촉 피해
-      if (d < 0.62 && P.W.iframes <= 0) P.W.hurt(10, z);
-      const t = z.state === 'chase' ? 1 : P.clamp(1 - d / 7, 0, 1) * 0.6;
+      const t = Z.hunting(z) ? 1 : z.state === 'stagger' ? 0.7 : P.clamp(1 - d / 7, 0, 1) * 0.6;
       threat = Math.max(threat, t);
     });
     s.threat += (threat - s.threat) * Math.min(1, dt * 3);
     Z.chasing = chasing;
+  };
+
+  // 밀치기·뿌리치기: 플레이어에게서 멀어지는 쪽으로 밀고 잠깐 비틀거리게 한다
+  Z.push = function (z, dist, t) {
+    const s = P.state;
+    const dx = z.x - s.px, dy = z.y - s.py, d = Math.hypot(dx, dy) || 1;
+    for (let i = 0; i < 6; i++) P.W.moveBody(z, dx / d * dist / 6, dy / d * dist / 6, 0.28);
+    z.state = 'stagger'; z.stT = t; z.cd = Math.max(z.cd || 0, 0.6);
   };
 
   // 소음: 반경 안의 감염자가 소리 난 곳으로 몰려온다
@@ -75,14 +108,30 @@
   };
 
   Z.draw = function (x, cx, cy) {
-    const spr = P.sprites.zombie;
+    const spr = P.sprites.zombie, tm = performance.now() / 1000;
+    const p = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
     P.zombies.forEach(z => {
-      const sx = Math.round(z.x * P.T - cx - 8), sy = Math.round(z.y * P.T - cy - 13);
+      let sx = Math.round(z.x * P.T - cx - 8), sy = Math.round(z.y * P.T - cy - 13);
       if (sx < -20 || sy < -20 || sx > P.W.vw + 20 || sy > P.W.vh + 20) return;
+      if (z.state === 'stagger') sx += Math.round(Math.sin(tm * 18) * 1);
+      if (z.state === 'grab') sy += Math.round(Math.sin(tm * 30));
       const f = Math.abs(z.anim % 2) < 1 ? 1 : 2;
       x.drawImage(spr[z.dir][f], sx, sy);
-      if (z.state === 'alert') { x.fillStyle = '#f0c36b'; x.fillRect(sx + 7, sy - 4, 2, 2); }
-      if (z.state === 'chase') { x.fillStyle = '#ff5a4a'; x.fillRect(sx + 7, sy - 4, 2, 3); x.fillRect(sx + 7, sy, 2, 1); }
+      // 팔 뻗기 / 붙잡기: 바라보는 쪽으로 손이 나온다
+      if (z.state === 'windup' || z.state === 'grab') {
+        const v = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[z.dir];
+        const reach = z.state === 'grab' ? 5 : Math.round((1 - Math.max(0, z.wT) / WINDUP_T) * 5);
+        const hx = sx + 7 + v[0] * (4 + reach), hy = sy + 8 + v[1] * (3 + reach);
+        p(hx - 2, hy, 2, 2, '#8fa07f'); p(hx + 2, hy, 2, 2, '#8fa07f');
+      }
+      // 머리 위 표시: 노랑 = 의심·발견, 빨강 = 추격, 빨강 깜빡 = 공격 직전, 회색 = 비틀
+      const mark = (c) => { p(sx + 7, sy - 6, 2, 4, c); p(sx + 7, sy - 1, 2, 1, c); };
+      if (z.state === 'alert') { p(sx + 7, sy - 4, 2, 2, '#f0c36b'); }
+      else if (z.state === 'spot') mark('#ffd84a');
+      else if (z.state === 'chase') mark('#ff5a4a');
+      else if (z.state === 'windup') { if (Math.floor(tm * 16) % 2) mark('#ff2a2a'); }
+      else if (z.state === 'grab') mark('#ff2a2a');
+      else if (z.state === 'stagger') { const a = tm * 8; p(sx + 7 + Math.round(Math.cos(a) * 4), sy - 3 + Math.round(Math.sin(a) * 2), 2, 2, '#c9d1d4'); p(sx + 7 - Math.round(Math.cos(a) * 4), sy - 3 - Math.round(Math.sin(a) * 2), 2, 2, '#c9d1d4'); }
     });
   };
 })(window.POL);

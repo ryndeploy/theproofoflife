@@ -262,7 +262,8 @@
     const ch = P.chapters[1];
     show(`<div class="ovcard"><div class="ko">CHAPTER 01</div><h2 class="logo" style="font-size:34px">${esc(ch.title)}</h2>${ch.intro.map(l => `<p style="margin:8px auto">${esc(l)}</p>`).join('')}
       <div class="ovbtns"><button type="button" class="main" id="ovStart">시작하기</button></div>
-      <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>E</kbd> 조사·수색</span><span><kbd>F</kbd> 손전등</span><span><kbd>I</kbd> 소지품</span><span><kbd>1</kbd>~<kbd>5</kbd> 빠른 사용</span><span><kbd>M</kbd> 종이 지도</span><span><kbd>P</kbd> 휴대폰 화면</span></div>
+      <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>E</kbd> 조사·수색</span><span><kbd>F</kbd> 손전등</span><span><kbd>Q</kbd> 밀치기</span><span><kbd>C</kbd> 웅크리기</span><span><kbd>I</kbd> 소지품</span><span><kbd>1</kbd>~<kbd>5</kbd> 빠른 사용</span><span><kbd>M</kbd> 종이 지도</span><span><kbd>P</kbd> 휴대폰 화면</span></div>
+      <p style="font-size:12px">감염자는 덮치기 전에 팔을 뻗는다. 그 틈에 피하거나 <kbd>Q</kbd>로 밀쳐 내고, 붙잡히면 <kbd>A</kbd>·<kbd>D</kbd>를 번갈아 눌러 뿌리친다.</p>
       <p style="font-size:12px">허기와 갈증은 시간이 지나면 오른다. 휴대폰 배터리는 앱을 쓸수록 닳고, 0%가 되면 아무 연락도 받을 수 없다.</p></div>`);
     $('ovStart').onclick = () => { P.applyDisplay(); boot(P.newState(name), true); };
   }
@@ -271,6 +272,7 @@
     P.state = state;
     if (!fresh && state.hp <= 0) state.hp = 40;
     P.Z.init(fresh ? null : state.zombies);
+    P.W.grab = null; P.W.crouch = false; P.W.shoveCd = 0; P.W.iframes = 0;
     P.ui.resetHud(); P.ui.close();
     P.trade.init();
     $('zone').textContent = state.zone;
@@ -333,11 +335,15 @@
     if (e.code === 'F10') { e.preventDefault(); if (!e.repeat) P.fullscreen(); return; }
     if (e.target.closest('input,textarea,select') || !P.state || P.paused) return;
     const c = e.code;
+    // 붙잡혔을 때: A·D(←·→)를 번갈아 눌러 뿌리치기
+    if (P.W.grab && !e.repeat && (c === 'KeyA' || c === 'ArrowLeft' || c === 'KeyD' || c === 'ArrowRight')) P.W.mash(c === 'KeyA' || c === 'ArrowLeft' ? 'left' : 'right');
     if (KEYMAP[c]) { P.W.keys[KEYMAP[c]] = true; if (c.startsWith('Arrow')) e.preventDefault(); return; }
     if (c === 'Tab') e.preventDefault();
     if (e.repeat) return;
     if (c === 'KeyE' || c === 'Space') { e.preventDefault(); if (P.ui.panelOpen()) P.ui.close(); else P.W.interact(); }
     else if (c === 'KeyF') P.toggleLight();
+    else if (c === 'KeyQ') P.W.shove();
+    else if (c === 'KeyC') P.W.toggleCrouch();
     else if (c === 'KeyI' || c === 'Tab') P.ui.openInv();
     else if (c === 'KeyM') P.ui.openMap();
     else if (c === 'KeyP') P.phone.power();
@@ -348,7 +354,7 @@
   window.addEventListener('blur', () => { P.W.keys = {}; });
   document.querySelectorAll('#dpad button').forEach(b => {
     const d = b.dataset.dir;
-    const on = e => { e.preventDefault(); P.W.keys[d] = true; b.classList.add('held'); try { b.setPointerCapture(e.pointerId); } catch (er) { } };
+    const on = e => { e.preventDefault(); if (P.W.grab && (d === 'left' || d === 'right')) P.W.mash(d); P.W.keys[d] = true; b.classList.add('held'); try { b.setPointerCapture(e.pointerId); } catch (er) { } };
     const off = () => { P.W.keys[d] = false; b.classList.remove('held'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
   });
@@ -356,6 +362,8 @@
   $('btnInv').onclick = () => P.state && !P.paused && P.ui.openInv();
   $('btnMap').onclick = () => P.state && !P.paused && P.ui.openMap();
   $('btnLight').onclick = () => P.toggleLight();
+  $('btnShove').onclick = () => P.state && !P.paused && P.W.shove();
+  $('btnCrouch').onclick = () => P.state && !P.paused && P.W.toggleCrouch();
 
   /* ── 루프 ── */
   let last = performance.now();

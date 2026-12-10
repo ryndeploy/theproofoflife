@@ -161,10 +161,13 @@
     if (s.hunger >= 70) chips.push('<i class="chip amber">배고픔</i>');
     if (s.thirst >= 70) chips.push('<i class="chip amber">목마름</i>');
     if (s.flashOn) chips.push(`<i class="chip">손전등 ${Math.round(s.flashCharge)}%</i>`);
+    if (P.W.crouch) chips.push('<i class="chip mint">웅크림</i>');
+    if (P.W.grab) chips.push('<i class="chip red">붙잡힘</i>');
     if (s.phone.outlet) chips.push('<i class="chip mint">충전 중</i>');
     setH('chips', chips.join(''));
     const net = P.surv.dead() ? '꺼짐' : s.phone.airplane ? '비행기 모드' : P.surv.online() ? (P.surv.wifiOk() ? 'Wi-Fi' : '긴급망') : '끊김';
     if (hud.net !== net) { hud.net = net; const e = $('signal'); e.textContent = net; e.className = net === '긴급망' || net === 'Wi-Fi' ? 'ok' : 'weak'; }
+    if (hud.crouch !== P.W.crouch) { hud.crouch = P.W.crouch; $('btnCrouch').classList.toggle('on', hud.crouch); }
     if (hud.light !== (s.light || s.flashOn)) { hud.light = s.light || s.flashOn; $('btnLight').classList.toggle('on', hud.light); }
     const wk = P.inv.weight().toFixed(1) + '/' + P.inv.cap();
     if (hud.w !== wk) { hud.w = wk; U.quick(); }

@@ -1,7 +1,7 @@
 /* 월드: 이동, 충돌, 카메라, 조명, 조사(문·잠금·수색·거점·사람), 피격.
    캔버스는 실제 화면 해상도로 그리고, 픽셀 아트는 정수 배율로 확대해 선명하게 보인다. */
 (function (P) {
-  const W = P.W = { keys: {}, running: false, iframes: 0, flash: 0, walk: 0, hint: null, search: null, z: 3, vw: 400, vh: 300 };
+  const W = P.W = { keys: {}, running: false, iframes: 0, flash: 0, walk: 0, hint: null, search: null, z: 3, vw: 400, vh: 300, crouch: false, grab: null, shoveCd: 0, shoveFx: 0 };
   const T = 16;
   let cv, x, lightCv, lx, mapCv, lamps = [], doors = [];
 
@@ -63,14 +63,16 @@
   W.update = function (dt) {
     const s = P.state, k = W.keys;
     let mx = (k.right ? 1 : 0) - (k.left ? 1 : 0), my = (k.down ? 1 : 0) - (k.up ? 1 : 0);
+    if (W.grab) { mx = 0; my = 0; }
     const moving = !!(mx || my);
     W.moving = moving;
     const tired = s.hunger >= 70 || s.thirst >= 70 || s.infection >= 60;
     W.running = !!(k.run && moving && s.stamina > 3);
+    if (W.running && W.crouch) { W.crouch = false; } // 달리면 웅크리기가 풀린다
     if (moving) {
       const len = Math.hypot(mx, my); mx /= len; my /= len;
       const heavy = P.inv.weight() > P.inv.cap() * 0.85 ? 0.85 : 1;
-      const sp = (W.running ? 4.6 : 3.0) * heavy * dt;
+      const sp = (W.running ? 4.6 : W.crouch ? 1.7 : 3.0) * heavy * dt;
       const o = { x: s.px, y: s.py };
       W.moveBody(o, mx * sp, my * sp, 0.3);
       W.walk += Math.hypot(o.x - s.px, o.y - s.py);
@@ -80,6 +82,9 @@
     s.stamina = P.clamp(s.stamina + (W.running ? -28 : (tired ? 7 : 14)) * dt, 0, 100);
     if (W.iframes > 0) W.iframes -= dt;
     if (W.flash > 0) W.flash -= dt;
+    if (W.shoveCd > 0) W.shoveCd -= dt;
+    if (W.shoveFx > 0) W.shoveFx -= dt;
+    updateGrab(dt);
 
     // 수색 진행
     const sr = W.search;
@@ -150,6 +155,7 @@
   W.interact = function () {
     const s = P.state, t = W.findTarget();
     if (W.search) return;
+    if (W.grab) { W.say('붙잡혀 있다! A·D를 번갈아 눌러 뿌리쳐!'); return; }
     if (!t) { W.say('주변을 살펴봤지만 특별한 것은 없다.'); return; }
     if (t.kind === 'spot') {
       const sp = t.spot;
@@ -280,14 +286,77 @@
   W.give = (id, n) => P.inv.give(id, n || 1);
   W.useItem = function (idx) { const q = P.inv.quick()[idx]; if (q) P.inv.use(q.id); };
 
-  W.hurt = function (dmg, src) {
+  /* ── 붙잡힘 → 뿌리치기 ──
+     좀비가 팔을 뻗은 뒤에도 가까이 있으면 붙잡힌다. A·D(←·→)를 번갈아 눌러 게이지를 채우면 뿌리친다. */
+  const GRAB_TIME = 2.2;
+  W.grabbed = function (z) {
+    const s = P.state;
+    z.state = 'grab';
+    if (W.grab) { W.grab.zs.push(z); W.say('한 마리가 더 달라붙었다! 더 세게 뿌리쳐!'); return; }
+    W.grab = { zs: [z], t: GRAB_TIME, g: 0, last: null };
+    W.search = null; W.crouch = false;
+    P.beep('hit'); W.flash = 0.18;
+    s.risk = Math.min(100, s.risk + 2);
+    W.say('붙잡혔다! A·D를 번갈아 눌러 뿌리쳐!');
+  };
+  W.mash = function (side) {
+    const gr = W.grab; if (!gr || side === gr.last) return;
+    gr.last = side;
+    gr.g = Math.min(1, gr.g + (gr.zs.length > 1 ? 0.085 : 0.13));
+    if (gr.g >= 1) breakFree();
+  };
+  function breakFree() {
+    const s = P.state, gr = W.grab; W.grab = null;
+    gr.zs.forEach(z => P.Z.push(z, 1.1, 1.5));
+    s.stamina = Math.max(0, s.stamina - 15);
+    W.iframes = Math.max(W.iframes, 0.6);
+    P.Z.noise(s.px, s.py, 2);
+    W.say('뿌리쳤다! 지금 거리를 벌려야 한다.');
+  }
+  function updateGrab(dt) {
+    const gr = W.grab; if (!gr) return;
+    gr.g = Math.max(0, gr.g - dt * 0.05);
+    gr.t -= dt;
+    if (gr.t <= 0) {
+      W.grab = null;
+      const z = gr.zs[0];
+      gr.zs.forEach(o => { o.state = 'chase'; o.cd = 1.2; });
+      W.hurt(15, z, '물렸다! 거리를 벌려야 한다.');
+    }
+  }
+  /* ── 밀치기 (Q): 앞의 감염자를 밀어내 잠깐 비틀거리게 한다 ── */
+  W.shove = function () {
+    const s = P.state;
+    if (W.grab) { W.say('붙잡혀서 밀칠 수 없다. A·D를 번갈아 눌러 뿌리쳐!'); return; }
+    if (W.shoveCd > 0) return;
+    if (s.stamina < 25) { W.say('숨이 차서 밀칠 힘이 없다.'); return; }
+    const [fx, fy] = DIRV[s.dir];
+    const hit = P.zombies.filter(z => {
+      const dx = z.x - s.px, dy = z.y - s.py, d = Math.hypot(dx, dy);
+      return d < 0.7 || (d < 1.3 && (dx * fx + dy * fy) / (d || 1) > 0.2);
+    });
+    W.shoveCd = 1.2; W.shoveFx = 0.2;
+    if (!hit.length) { s.stamina -= 8; W.say('허공을 밀었다.'); return; }
+    s.stamina -= 25;
+    hit.forEach(z => P.Z.push(z, 1.0, 1.2));
+    P.Z.noise(s.px, s.py, 2);
+    W.say(hit.length > 1 ? '감염자들을 밀쳐냈다!' : '감염자를 밀쳐냈다!');
+  };
+  /* ── 웅크리기 (C): 느리게 움직이는 대신 덜 들킨다 ── */
+  W.toggleCrouch = function () {
+    if (W.grab) return;
+    W.crouch = !W.crouch;
+    W.say(W.crouch ? '몸을 낮췄다. 천천히 움직이면 감염자가 잘 알아채지 못한다.' + (P.state.light || P.state.flashOn ? ' 불빛도 끄면 더 안전하다.' : '') : '몸을 일으켰다.');
+  };
+
+  W.hurt = function (dmg, src, msg) {
     const s = P.state;
     s.hp = Math.max(0, s.hp - dmg);
     W.iframes = 1.4; W.flash = 0.35; W.search = null;
     if (src) { const d = Math.hypot(s.px - src.x, s.py - src.y) || 1; const o = { x: s.px, y: s.py }; W.moveBody(o, (s.px - src.x) / d * 0.7, (s.py - src.y) / d * 0.7, 0.3); s.px = o.x; s.py = o.y; }
     P.surv.onHit();
     P.risk(4); P.beep('hit');
-    W.say(s.hp > 30 ? '감염자에게 붙잡혔다! 거리를 벌려야 한다.' : '숨이 턱 막힌다. 더 맞으면 위험하다.');
+    W.say(s.hp > 30 ? (msg || '감염자에게 당했다! 거리를 벌려야 한다.') : '숨이 턱 막힌다. 더 맞으면 위험하다.');
     if (s.hp <= 0) P.gameOver('hurt');
   };
 
@@ -337,7 +406,17 @@
     P.Z.draw(x, cx, cy);
     // 플레이어
     const f = W.moving ? (Math.floor(W.walk * 3) % 2 ? 1 : 2) : 0;
-    if (!(W.iframes > 0 && Math.floor(tm * 12) % 2)) x.drawImage(P.sprites.player[s.dir][f], R(s.px * T - cx - 8), R(s.py * T - cy - 13));
+    const psx = R(s.px * T - cx - 8) + (W.grab ? Math.round(Math.sin(tm * 40)) : 0), psy = R(s.py * T - cy - 13);
+    if (!(W.iframes > 0 && !W.grab && Math.floor(tm * 12) % 2)) {
+      if (W.crouch) x.drawImage(P.sprites.player[s.dir][f], 0, 0, 16, 16, psx, psy + 3, 16, 13); // 웅크린 자세: 낮고 납작하게
+      else x.drawImage(P.sprites.player[s.dir][f], psx, psy);
+    }
+    if (W.shoveFx > 0) { // 밀치기: 바라보는 쪽으로 짧은 호
+      const [fx, fy] = DIRV[s.dir], a = W.shoveFx / 0.2;
+      x.fillStyle = `rgba(230,240,236,${a * 0.8})`;
+      const ox = s.px * T - cx + fx * 9, oy = s.py * T - cy - 5 + fy * 8;
+      if (fx) x.fillRect(R(ox), R(oy - 5), 2, 10); else x.fillRect(R(ox - 5), R(oy), 10, 2);
+    }
 
     // 조명: 저해상도 빛 지도를 만들어 부드럽게 확대해서 덮는다
     lx.globalCompositeOperation = 'source-over';
@@ -361,7 +440,18 @@
 
     // 머리 위 표시: 조사 대상 이름, 수색 진행
     const hx = s.px * T - cx, hy = s.py * T - cy - 22;
-    if (W.search) {
+    if (W.grab) {
+      const gr = W.grab, bw = 40, bx = Math.round(hx - bw / 2), by = Math.round(hy - 10);
+      x.fillStyle = 'rgba(8,12,18,.9)'; x.fillRect(bx - 2, by - 2, bw + 4, 19);
+      x.fillStyle = '#3a1616'; x.fillRect(bx, by, bw, 4);
+      x.fillStyle = '#9be5c9'; x.fillRect(bx, by, Math.round(bw * gr.g), 4);
+      x.fillStyle = '#ff6b5c'; x.fillRect(bx, by + 5, Math.round(bw * Math.max(0, gr.t) / GRAB_TIME), 1);
+      x.font = '8px "Galmuri9", "Galmuri11", monospace';
+      const blink = Math.floor(tm * 8) % 2;
+      x.fillStyle = gr.last === 'left' ? '#55666d' : (blink ? '#9be5c9' : '#e8f1ee'); x.fillText('A', bx + 6, by + 14);
+      x.fillStyle = gr.last === 'right' ? '#55666d' : (blink ? '#e8f1ee' : '#9be5c9'); x.fillText('D', bx + bw - 11, by + 14);
+      x.fillStyle = '#e8f1ee'; x.fillText('↔', bx + bw / 2 - 4, by + 14);
+    } else if (W.search) {
       const p = Math.min(1, W.search.t / W.search.total);
       x.fillStyle = '#0b1018'; x.fillRect(hx - 13, hy - 2, 26, 6);
       x.fillStyle = '#9be5c9'; x.fillRect(hx - 12, hy - 1, 24 * p, 4);
