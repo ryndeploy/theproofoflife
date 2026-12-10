@@ -7,23 +7,18 @@
   /* ── 공용 ── */
   P.risk = n => { P.state.risk = P.clamp(P.state.risk + n, 0, 100); };
 
-  /* ── 화면 맞춤: 1920×1080 기준. 창 비율이 16:10~21:9 사이면 여백 없이 꽉 채우고
-        (남는 폭·높이는 월드가 넓게 보여 준다), 그보다 벗어나면 게임 화면은 그대로 두고
-        남는 곳은 게임 톤의 배경으로 채운다(모바일 세로 등). ── */
-  const BASE_W = 1920, BASE_H = 1080, MIN_AR = 16 / 10, MAX_AR = 21 / 9;
+  /* ── 화면 맞춤: 16:9(1920×1080) 고정. 창에 맞춰 가장 크게 띄우고,
+        창 비율이 16:9가 아니면 남는 위아래·좌우는 게임 톤의 배경으로 채운다. ── */
+  const BASE_W = 1920, BASE_H = 1080;
   function fit() {
     const st = $('stage');
     const vw = window.innerWidth, vh = window.innerHeight;
-    const ar = P.clamp(vw / vh, MIN_AR, MAX_AR);
-    let sw, sh;                                   // 설계 단위 무대 크기
-    if (ar >= BASE_W / BASE_H) { sh = BASE_H; sw = Math.round(BASE_H * ar); }
-    else { sw = BASE_W; sh = Math.round(BASE_W / ar); }
-    const k = Math.min(vw / sw, vh / sh);
+    const k = Math.min(vw / BASE_W, vh / BASE_H);
     P.stageScale = k;
-    st.style.width = sw + 'px';
-    st.style.height = sh + 'px';
-    st.style.left = Math.round((vw - sw * k) / 2) + 'px';
-    st.style.top = Math.round((vh - sh * k) / 2) + 'px';
+    st.style.width = BASE_W + 'px';
+    st.style.height = BASE_H + 'px';
+    st.style.left = Math.round((vw - BASE_W * k) / 2) + 'px';
+    st.style.top = Math.round((vh - BASE_H * k) / 2) + 'px';
     st.style.transform = `scale(${k})`;
     $('rotateHint').classList.toggle('on', vh > vw * 1.05);
     if (P.W && P.W.resize) P.W.resize();
